@@ -28,3 +28,6 @@ run = "python tools/geometry_oracle.py"
 
 [tasks.resize]
 run = "python tools/resize_oracle.py"
+
+[tasks.layers]
+run = "python tools/layers_oracle.py"

@@ -1,0 +1,30 @@
+canvas 240 184 00000000
+fill ffffff
+roundrect 32 19 176 129 9
+snapshot trim
+clear 00000000
+stamp trim 0 0
+shrink 6
+snapshot crop
+clear 00000000
+radial 126 86 137 0:437884,1:203947
+rect 0 0 240 184
+begin normal 1
+stamp trim 0 0
+tint FFF7DC
+begin normal 1
+place view cover area
+matte crop alpha
+end
+shadow 3 6 3.2 0A0C26AA
+end
+fill FFF7DC
+circle 87 166 4
+fill FEC775
+circle 103 166 4
+fill E37070
+circle 119 166 4
+fill 894664
+circle 135 166 4
+fill 252745
+circle 151 166 4

@@ -40,3 +40,7 @@ The [light study](docs/releases/v0.2.0.md) uses multistop gradients, screen blen
 ## Framing and resampling
 
 Try `mise run run -- fit docs/point.png 128 128 contain area linear icon.png`. The [resampling guide](docs/releases/v0.4.0.md) covers the filters, centered crops, rotations and affine transforms. Verify with `mise run resize`.
+
+## Layers and effects
+
+Render the [framed print](examples/print.optic) with `mise run run -- render examples/print.optic print.png view=docs/point.png`. Read the [layer guide](docs/releases/v0.5.0.md) for PNG inputs, groups, snapshots, masks, borders, Gaussian blur and shadows. Run `mise run layers` for reference checks.
