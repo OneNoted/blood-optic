@@ -22,3 +22,6 @@ run = "python tools/png_oracle.py"
 
 [tasks.colors]
 run = "python tools/color_oracle.py"
+
+[tasks.geometry]
+run = "python tools/geometry_oracle.py"

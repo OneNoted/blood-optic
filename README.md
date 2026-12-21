@@ -2,6 +2,10 @@
 
 A raster engine and image compositor written in Blood.
 
+![Sunset at the point, rendered by Optic](docs/point.png)
+
+Render the [lighthouse scene](examples/point.optic) with `mise run run -- render examples/point.optic point.png`. See the [scene language](docs/releases/v0.3.0.md) for path syntax, brushes and coverage tests.
+
 ## Build
 
 Install [mise](https://mise.jdx.dev/). It builds the pinned [Transfusion](https://github.com/AfkaraLP/transfusion) interpreter once and shares it between projects.
