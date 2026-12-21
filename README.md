@@ -11,3 +11,20 @@ mise install
 mise run test
 mise run run -- --help
 ```
+
+## PNG tools
+
+```sh
+mise run run -- solid 320 180 215970c0 swatch.png
+mise run run -- info swatch.png
+mise run run -- convert swatch.png copy.png
+mise run oracle
+```
+
+Colors use hexadecimal RGB or RGBA. Alpha is straight, from 00 for transparent to ff for opaque. A leading # is optional. The info command decodes the image and reports the visible rectangle in x, y, width, height order. A fully transparent image reports empty.
+
+The importer handles noninterlaced grayscale, RGB, indexed, gray-alpha and RGBA PNGs. It checks chunk CRCs and the zlib checksum. Images are limited to 16,384 pixels per side and 16,777,216 pixels overall. Memory use includes input, intermediate buffers and output.
+
+Convert writes straight RGBA8 and drops ancillary metadata, including color profiles and animation chunks. Samples are treated as sRGB. Sixteen-bit values round to the nearest byte. The encoder uses stored DEFLATE blocks, so files are large. Output paths are replaced on success.
+
+The Python oracle constructs its own packed PNGs and compares decoded bytes across all fifteen legal sample formats, every PNG row filter, split IDAT and multiblock streams.
