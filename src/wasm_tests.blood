@@ -71,3 +71,13 @@ test "detail filter excludes transparent neighbors and respects split" {
     assert detail(src,mask,mut out,3,1.0,0.0,1.0)
     assert out[4] == 128
 }
+
+test "eyedropper follows visible perceptual neighbors" {
+    let src: [u8; 16] = [255,0,0,255,255,0,0,0,230,30,30,120,0,0,255,255]
+    let mask: [u8; 4] = [0;4]
+    assert select_color(src,mut mask,0,0.0,0.15)
+    assert mask[0] == 255 && mask[1] == 0
+    assert mask[2] > 0 && mask[2] < 255 && mask[3] == 0
+    assert !select_color(src,mut mask,1,0.0,0.0)
+    assert mask[0] == 255
+}
