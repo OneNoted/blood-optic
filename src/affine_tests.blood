@@ -21,3 +21,20 @@ test "extreme inverse coordinates are transparent" {
     let img = warp(source,3,2,coefficients("1000000,0,0,0.000000000001,0,-1000000")?,"nearest",true)?
     assert read_pixel(img,1,1) == clear()
 }
+
+test "clockwise quarter turns are lossless and fit tightly" {
+    let source = render("canvas 3 2 00000000\nfill 12998877\nrect 2 0 1 1")?
+    let a = rotate(source,450.0,"bilinear",true)?
+    assert a.width == 2 && a.height == 3
+    assert read_pixel(a,1,2) == color("12998877")?
+    let b = rotate(a,-90.0,"nearest",true)?
+    for i in 0..source.pixels.len() { assert b.pixels[i] == source.pixels[i] }
+}
+
+test "diagonal rotation fits the transformed square and aligns centers" {
+    let source = solid(3,3,color("ffaaaa")?)?
+    let a = rotate(source,45.0,"bilinear",true)?
+    assert a.width == 5 && a.height == 5
+    assert read_pixel(a,2,2) == color("ffaaaa")?
+    assert read_pixel(a,0,0) == clear()
+}

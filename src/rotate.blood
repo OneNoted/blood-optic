@@ -1,0 +1,26 @@
+namespace optic
+
+fn rotation(degrees: f64) -> Affine fails { Invalid } {
+    if !(degrees.abs() <= 1000000.0) { fail Invalid { why: "rotation out of range" } }
+    let angle = degrees-(degrees/360.0).floor()*360.0
+    if angle == 0.0 { return Affine {} }
+    if angle == 90.0 { return Affine { a: 0.0, b: 1.0, c: -1.0, d: 0.0 } }
+    if angle == 180.0 { return Affine { a: -1.0, d: -1.0 } }
+    if angle == 270.0 { return Affine { a: 0.0, b: -1.0, c: 1.0, d: 0.0 } }
+    let radians = angle*0.017453292519943295
+    let x = radians.cos()
+    let y = radians.sin()
+    Affine { a: x, b: y, c: -y, d: x }
+}
+
+pub fn rotate(src: Image, degrees: f64, method: str, linear: bool) -> Image fails { Invalid } {
+    validate(src)?
+    let m = rotation(degrees)?
+    let w = src.width.to_f64()
+    let h = src.height.to_f64()
+    let width = (w*m.a.abs()+h*m.c.abs()).ceil()
+    let height = (w*m.b.abs()+h*m.d.abs()).ceil()
+    m.tx = (width-w*m.a-h*m.c)*0.5
+    m.ty = (height-w*m.b-h*m.d)*0.5
+    warp(src,width.to_u64(),height.to_u64(),m,method,linear)?
+}
