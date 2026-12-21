@@ -1,6 +1,6 @@
 namespace optic
 
-const USAGE: str = "usage: optic solid WIDTH HEIGHT RRGGBB[AA] OUTPUT.png\n       optic convert INPUT.png OUTPUT.png\n       optic info INPUT.png\n       optic over BASE TOP X Y OPACITY linear|srgb [MODE] OUTPUT.png\n       optic mask INPUT MATTE MODE OUTPUT.png\n       optic extract INPUT CHANNEL OUTPUT.png"
+const USAGE: str = "usage: optic solid WIDTH HEIGHT RRGGBB[AA] OUTPUT.png\n       optic convert INPUT.png OUTPUT.png\n       optic info INPUT.png\n       optic over BASE TOP X Y OPACITY linear|srgb [MODE] OUTPUT.png\n       optic mask INPUT MATTE MODE OUTPUT.png\n       optic extract INPUT CHANNEL OUTPUT.png\n       optic gradient W H ANGLE SPACE STOPS OUTPUT.png\n       optic radial W H X Y RADIUS SPACE STOPS OUTPUT.png"
 
 fn size(s: str) -> u64 fails { Invalid } {
     std.text.parse_u64(s) ?? fail Invalid { why: "expected pixel count: $s" }
@@ -11,6 +11,11 @@ pub fn main() -> u8 {
         let args = std.os.args()
         if args.len() == 1 && args[0] == "--help" { std.sys.Stdio.println(USAGE); return 0 }
         try {
+            if (args.len() == 7 && args[0] == "gradient") || (args.len() == 9 && args[0] == "radial") {
+                let image = gradient_args(args)?
+                std.sys.Fs.write(args[args.len()-1],png(image)?)?
+                return 0
+            }
             if args.len() == 5 && args[0] == "mask" {
                 let base = decode(std.sys.Fs.read(args[1])?)?
                 mask(mut base,decode(std.sys.Fs.read(args[2])?)?,args[3])?

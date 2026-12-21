@@ -1,0 +1,18 @@
+namespace optic
+
+test "premultiplied stop interpolation avoids color halos" {
+    let g = Gradient { stops: stops("0:ff000000,1:0000ff")? }
+    let image = gradient(3,1,g)?
+    assert read_pixel(image,1,0) == color("0000ff80")?
+    g.stops = stops("0:000000,0.5:ff0000,1:ffffff")?
+    assert read_pixel(gradient(1,1,g)?,0,0) == color("ff0000")?
+}
+
+test "radial samples pixel centers and clamps ends" {
+    let g = Gradient { stops: stops("0:ffffff,1:000000")?, radial: true, x: 1.5, y: 1.5, radius: 1.0 }
+    let img = gradient(3,3,g)?
+    assert read_pixel(img,1,1) == color("ffffff")?
+    assert read_pixel(img,0,0) == color("000000")?
+    g.stops = stops("0.5:ffffff,0.4:000000")?
+    assert (gradient(3,3,g) ?? Image { width: 0, height: 0 }).width == 0
+}

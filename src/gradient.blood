@@ -1,0 +1,67 @@
+namespace optic
+
+pub struct Stop { at: f64, value: Color }
+pub struct Gradient {
+    stops: Vec<Stop>
+    linear: bool = true
+    angle: f64 = 0.0
+    radial: bool = false
+    x: f64 = 0.0
+    y: f64 = 0.0
+    radius: f64 = 1.0
+}
+
+fn fade(a: Color, b: Color, t: f64, linear: bool) -> Color {
+    if t <= 0.0 { return a }
+    if t >= 1.0 { return b }
+    let right = unit(b.a)*t
+    let alpha = unit(a.a)*(1.0-t)+right
+    if alpha == 0.0 { return a }
+    interpolate(a,b,right/alpha,alpha,linear)
+}
+
+fn ramp(g: Gradient, t: f64) -> Color {
+    if t <= g.stops[0].at { return g.stops[0].value }
+    for i in 1..g.stops.len() {
+        let b = g.stops[i]
+        if t > b.at { continue }
+        let a = g.stops[i-1]
+        return fade(a.value,b.value,(t-a.at)/(b.at-a.at),g.linear)
+    }
+    g.stops[g.stops.len()-1].value
+}
+
+fn check_gradient(g: Gradient) fails { Invalid } {
+    if g.stops.len() < 2 { fail Invalid { why: "expected two or more gradient stops" } }
+    let last = -1.0
+    for s in g.stops {
+        if !(s.at >= 0.0 && s.at <= 1.0 && s.at > last) { fail Invalid { why: "stops must increase within 0..1" } }
+        last = s.at
+    }
+    if g.radial && !(g.radius > 0.0) { fail Invalid { why: "radius must be positive" } }
+}
+
+pub fn gradient(w: u64, h: u64, g: Gradient) -> Image fails { Invalid } {
+    check_gradient(g)?
+    let img = solid(w,h,g.stops[0].value)?
+    let radians = g.angle*0.017453292519943295
+    let dx = radians.cos()
+    let dy = radians.sin()
+    let width = (w-1).to_f64()
+    let height = (h-1).to_f64()
+    let span = dx.abs()*width+dy.abs()*height
+    for y in 0..h {
+        for x in 0..w {
+            let t = 0.5
+            if g.radial {
+                let px = x.to_f64()+0.5-g.x
+                let py = y.to_f64()+0.5-g.y
+                t = (px*px+py*py).sqrt()/g.radius
+            } else if span > 0.000000001 {
+                t = 0.5+((x.to_f64()-width*0.5)*dx+(y.to_f64()-height*0.5)*dy)/span
+            }
+            write_pixel(mut img,x,y,ramp(g,t))
+        }
+    }
+    img
+}
