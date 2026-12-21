@@ -67,7 +67,7 @@ def filtered(rows, stride):
     return bytes(output)
 
 
-def samples(kind, depth):
+def samples(kind, depth, interlace=False):
     rng = random.Random(kind * 100 + depth)
     channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[kind]
     colors = 1 << depth
@@ -92,9 +92,21 @@ def samples(kind, depth):
                 converted = [round(v * 255 / (colors - 1)) for v in values]
                 expected.extend(converted[:3] if kind in (2, 6) else converted[:1] * 3)
                 expected.append(converted[-1] if kind in (4, 6) else 255 * bool(any(values)))
-        bits += "0" * (-len(bits) % 8)
-        rows.append(int(bits, 2).to_bytes(len(bits) // 8, "big"))
-    return fixture(17, 10, kind, depth, filtered(rows, max(1, depth * channels // 8)), extra), expected
+        rows.append(bits)
+    passes = [(0,0,1,1)]
+    if interlace:
+        passes = [(0,0,8,8),(4,0,8,8),(0,4,4,8),(2,0,4,4),
+                  (0,2,2,4),(1,0,2,2),(0,1,1,2)]
+    raw = bytearray()
+    bpp = depth * channels
+    for start, top, dx, dy in passes:
+        section = []
+        for row in rows[top::dy]:
+            bits = "".join(row[x*bpp:(x+1)*bpp] for x in range(start,17,dx))
+            bits += "0" * (-len(bits) % 8)
+            section.append(int(bits,2).to_bytes(len(bits)//8, "big"))
+        raw.extend(filtered(section, max(1,bpp//8)))
+    return fixture(17,10,kind,depth,bytes(raw),extra,int(interlace)), expected
 
 
 def main():
@@ -103,17 +115,18 @@ def main():
         target = Path(directory) / "out.png"
         for kind, depths in [(0, (1, 2, 4, 8, 16)), (2, (8, 16)), (3, (1, 2, 4, 8)), (4, (8, 16)), (6, (8, 16))]:
             for depth in depths:
-                data, expected = samples(kind, depth)
-                source.write_bytes(data)
-                run("convert", source, target)
-                if read(target) != expected:
-                    raise AssertionError((kind, depth))
+                for interlace in (False,True):
+                    data, expected = samples(kind, depth, interlace)
+                    source.write_bytes(data)
+                    run("convert", source, target)
+                    if read(target) != expected:
+                        raise AssertionError((kind, depth))
         source.write_bytes(data[:-1])
         run("convert", source, target, expected=2)
         assert read(target) == expected
         run("solid", "255", "129", "3388ff72", target)
         assert read(target) == bytes.fromhex("3388ff72") * (255 * 129)
-        print("Verified 15 PNG sample formats, five filters, split IDAT and multiblock output")
+        print("Verified 15 PNG sample formats in both scan orders, five filters, split IDAT and multiblock output")
 
 
 if __name__ == "__main__":
