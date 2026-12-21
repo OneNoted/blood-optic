@@ -19,3 +19,24 @@ test "unterminated layer reports its original line" {
     } catch { Invalid { why } => why }
     assert message == "line 2: begin without end"
 }
+
+test "snapshots retain pixels independently of later edits" {
+    let img = render("canvas 3 1 00000000\nfill 22aa88\nrect 0 0 1 1\nsnapshot unit\nclear 00000000\nstamp unit 2 0\nsnapshot other\nforget unit\nstamp other -1 0")?
+    assert read_pixel(img,0,0) == clear()
+    assert read_pixel(img,1,0) == color("22aa88")?
+    assert read_pixel(img,2,0) == color("22aa88")?
+}
+
+test "matte clips active image with saved alpha" {
+    let img = render("canvas 2 1 00000000\nrect 0 0 0.5 1\nsnapshot stencil\nclear eeccee\nmatte stencil alpha")?
+    assert read_pixel(img,0,0) == color("eeccee80")?
+    assert read_pixel(img,1,0).a == 0
+}
+
+test "duplicate snapshots do not replace saved content" {
+    let message = try {
+        let _ = render("canvas 1 1 000000\nsnapshot a\nsnapshot a")?
+        ""
+    } catch { Invalid { why } => why }
+    assert message == "line 3: duplicate image: a"
+}

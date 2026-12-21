@@ -11,8 +11,9 @@ fn begin(mut s: Studio, args: Vec<str>, line: u64) fails { Invalid } {
     arity(args,2)?
     check_mode(args[1])?
     let layer = Layer { opacity: opacity(args[2])?, mode: args[1].clone(), linear: s.paint.layer.linear }
-    if s.stack.len() >= 32 || (s.stack.len()+2)*s.img.width*s.img.height > 33554432 {
-        fail Invalid { why: "too many nested layers or pixels" }
+    storage(s,s.img.width*s.img.height)?
+    if s.stack.len() >= 32 {
+        fail Invalid { why: "too many nested layers" }
     }
     let blank = solid(s.img.width,s.img.height,clear())?
     s.stack.push(Group { base: move s.img, previous: s.paint.clone(), layer: layer, line: line })

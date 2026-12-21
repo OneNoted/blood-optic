@@ -1,6 +1,7 @@
 namespace optic
 
 struct Studio {
+    assets: Vec<Asset> = []
     stack: Vec<Group> = []
     img: Image = Image { width: 0, height: 0 }
     paint: Paint = Paint {}
@@ -24,6 +25,8 @@ fn instruction(mut s: Studio, args: Vec<str>, line: u64) fails { Invalid } {
     } else if op == "end" {
         arity(args,0)?
         finish_group(mut s)?
+    } else if op == "stamp" || op == "matte" || op == "clear" || op == "snapshot" || op == "forget" {
+        image_command(mut s,args)?
     } else if op == "fill" {
         arity(args,1)?
         s.paint.ink = color(args[1])?

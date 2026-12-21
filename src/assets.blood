@@ -1,0 +1,58 @@
+namespace optic
+
+pub struct Asset {
+    name: str
+    image: Image
+}
+
+fn locate(assets: Vec<Asset>, name: str) -> u64 {
+    for i in 0..assets.len() {
+        if assets[i].name == name { return i }
+    }
+    assets.len()
+}
+
+fn storage(s: Studio, extra: u64) fails { Invalid } {
+    let count = extra+(s.stack.len()+1)*s.img.width*s.img.height
+    for item in s.assets {
+        count += item.image.width*item.image.height
+    }
+    if count > 33554432 { fail Invalid { why: "scene exceeds 33554432 stored pixels" } }
+}
+
+fn reserve(s: Studio, name: str, pixels: u64) fails { Invalid } {
+    if name == "" || name.contains("=") { fail Invalid { why: "invalid image name: $name" } }
+    if locate(s.assets,name) < s.assets.len() { fail Invalid { why: "duplicate image: $name" } }
+    if s.assets.len() >= 128 { fail Invalid { why: "too many saved images" } }
+    storage(s,pixels)?
+}
+
+fn image_command(mut s: Studio, args: Vec<str>) fails { Invalid } {
+    let op = args[0]
+    if op == "stamp" { arity(args,3)? }
+    else if op == "matte" { arity(args,2)? }
+    else { arity(args,1)? }
+    let name = args[1]
+    if op == "clear" {
+        s.img = solid(s.img.width,s.img.height,color(name)?)?
+        return
+    }
+    if op == "snapshot" {
+        reserve(s,name,s.img.width*s.img.height)?
+        s.assets.push(Asset { name: name.clone(), image: s.img.clone() })
+        return
+    }
+    let index = locate(s.assets,name)
+    if index == s.assets.len() { fail Invalid { why: "unknown image: $name" } }
+    if op == "forget" {
+        let last = s.assets.pop() ?? fail Invalid { why: "empty image shelf" }
+        if index < s.assets.len() { s.assets[index] = move last }
+    } else if op == "matte" {
+        mask(mut s.img,s.assets[index].image,args[2])?
+    } else {
+        let style = s.paint.layer.clone()
+        style.x = offset(args[2])?
+        style.y = offset(args[3])?
+        composite(mut s.img,s.assets[index].image,style)?
+    }
+}
