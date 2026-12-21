@@ -9,6 +9,7 @@ struct Key {
 struct Track {
     name: str
     easing: str
+    integer: bool = false
     colored: bool = false
     linear: bool = true
     keys: Vec<Key> = []
@@ -38,6 +39,7 @@ fn add_track(mut t: Timeline, args: Vec<str>) fails { Invalid } {
     let colored = args[0] == "palette"
     arity(args,if colored { 4u64 } else { 3u64 })?
     let track = Track { name: args[1].clone(), easing: args[2].clone() }
+    track.integer = args[0] == "index"
     for prev in t.tracks {
         if prev.name == track.name { fail Invalid { why: "duplicate track: ${track.name}" } }
     }
@@ -75,7 +77,7 @@ fn parse_timeline(source: str) -> Timeline fails { Invalid } {
             if t.frames == 0 {
                 if args[0] != "timeline" { fail Invalid { why: "start with timeline FPS FRAMES PLAYS" } }
                 timing(mut t,args)?
-            } else if args[0] == "track" || args[0] == "palette" { add_track(mut t,args)? }
+            } else if args[0] == "track" || args[0] == "palette" || args[0] == "index" { add_track(mut t,args)? }
             else { t.cues.push(Cue { line: n, args: move args }) }
         } catch { Invalid { why } => fail Invalid { why: "line $n: $why" } }
     }
@@ -88,6 +90,7 @@ fn replacement(t: Timeline, name: str, index: u64) -> str fails { Invalid } {
         if track.name == name {
             if track.colored { return color_at(track,index) }
             let v = value_at(track,index)
+            if track.integer { return "${(v+0.5).floor().to_i64()}" }
             return "$v"
         }
     }

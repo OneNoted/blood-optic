@@ -52,6 +52,8 @@ fn instruction(mut s: Studio, args: Vec<str>, line: u64) fails { Invalid } {
     } else if op == "blur" {
         arity(args,2)?
         s.img = blur(s.img,number(args[1])?,args[2],s.paint.layer.linear)?
+    } else if op == "sprite" {
+        draw_sprite(mut s,args)?
     } else if op == "place" || op == "warp" {
         place(mut s,args)?
     } else if op == "stamp" || op == "matte" || op == "clear" || op == "snapshot" || op == "forget" {

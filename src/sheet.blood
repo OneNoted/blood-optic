@@ -26,3 +26,33 @@ pub fn sheet(source: str, columns: u64, assets: Vec<Asset>) -> Image fails { Inv
     }
     out
 }
+
+fn sprite(source: Image, w: u64, h: u64, index: u64) -> Image fails { Invalid } {
+    dimensions(w,h)?
+    if source.width%w != 0 || source.height%h != 0 {
+        fail Invalid { why: "sprite dimensions must divide the sheet exactly" }
+    }
+    let columns = source.width/w
+    let rows = source.height/h
+    if index >= columns*rows { fail Invalid { why: "sprite index outside sheet" } }
+    let left = index%columns*w
+    let top = index/columns*h
+    let img = Image { width: w, height: h }
+    for y in top..(top+h) {
+        let start = (y*source.width+left)*4
+        img.pixels.push_bytes(source.pixels.slice(start,start+w*4))
+    }
+    img
+}
+
+fn draw_sprite(mut s: Studio, args: Vec<str>) fails { Invalid } {
+    arity(args,6)?
+    let name = args[1]
+    let id = locate(s.assets,name)
+    if id == s.assets.len() { fail Invalid { why: "unknown image: $name" } }
+    let img = sprite(s.assets[id].image,size(args[2])?,size(args[3])?,size(args[4])?)?
+    let style = s.paint.layer.clone()
+    style.x = offset(args[5])?
+    style.y = offset(args[6])?
+    composite(mut s.img,img,style)?
+}

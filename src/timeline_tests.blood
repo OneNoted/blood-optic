@@ -86,3 +86,20 @@ test "sprite sheet rejects zero columns before rendering" {
     } catch { Invalid { why } => why }
     assert message == "expected 1 to 20 columns"
 }
+
+test "sprite cells round trip into new animated scenes" {
+    let source = "timeline 12 3 0\npalette p linear srgb 0:0000ff,1:334455,2:778899\ncanvas 3 2 @p"
+    let tiles = [Asset { name: "tiles", image: sheet(source,2,[])? }]
+    let scene = "timeline 24 6 1\nindex cel linear 0:0,5:2\nindex x linear 0:-1,5:4\ncanvas 5 2 00000000\nsprite tiles 3 2 @cel @x 0"
+    assert read_pixel(frame(scene,0,tiles)?,0,1) == color("0000ff")?
+    assert read_pixel(frame(scene,2,tiles)?,1,1) == color("334455")?
+    assert read_pixel(frame(scene,5,tiles)?,4,1) == color("778899")?
+}
+
+test "partial sprite grids are invalid" {
+    let message = try {
+        let _ = sprite(solid(5,2,clear())?,2,2,0)?
+        ""
+    } catch { Invalid { why } => why }
+    assert message == "sprite dimensions must divide the sheet exactly"
+}
