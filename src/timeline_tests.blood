@@ -52,3 +52,19 @@ test "animation budgets account for every frame" {
     } catch { Invalid { why } => why }
     assert message == "animation exceeds 16777216 total frame pixels"
 }
+
+test "difference bounds track disappearing and invisible pixels" {
+    let a = solid(8,9,clear())?
+    let b = solid(8,9,clear())?
+    write_pixel(mut a,1,7,color("ff0000")?)
+    write_pixel(mut b,6,3,color("00ffff00")?)
+    let r = difference_bounds(a,b)
+    assert r.x == 1 && r.y == 3 && r.width == 6 && r.height == 5
+    let hold = difference_bounds(b,b)
+    assert hold.width == 1 && hold.height == 1
+}
+
+test "static animation holds are compact" {
+    let bytes = animate("timeline 24 6 0\ncanvas 40 30 4477aa",[])?
+    assert bytes.len() < 5600
+}

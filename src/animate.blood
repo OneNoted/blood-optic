@@ -12,14 +12,14 @@ fn animation_header(img: Image, t: Timeline) -> Vec<u8> fails { Invalid } {
     out
 }
 
-fn add_frame(mut out: Vec<u8>, img: Image, index: u64, fps: u64) {
+fn add_frame(mut out: Vec<u8>, img: Image, area: Region, index: u64, fps: u64) {
     let control: Vec<u8> = []
     let sequence: u64 = if index == 0 { 0 } else { index*2-1 }
     big32(mut control,sequence)
-    big32(mut control,img.width)
-    big32(mut control,img.height)
-    big32(mut control,0)
-    big32(mut control,0)
+    big32(mut control,area.width)
+    big32(mut control,area.height)
+    big32(mut control,area.x)
+    big32(mut control,area.y)
     control.push(0)
     control.push(1)
     control.push(0)
@@ -28,26 +28,28 @@ fn add_frame(mut out: Vec<u8>, img: Image, index: u64, fps: u64) {
     control.push(0)
     chunk(mut out,"fcTL",control)
     if index == 0 {
-        chunk(mut out,"IDAT",png_data(img))
+        chunk(mut out,"IDAT",patch_data(img,area))
     } else {
         let data: Vec<u8> = []
         big32(mut data,sequence+1)
-        data.push_bytes(png_data(img))
+        data.push_bytes(patch_data(img,area))
         chunk(mut out,"fdAT",data)
     }
 }
 
 pub fn animate(source: str, assets: Vec<Asset>) -> Vec<u8> fails { Invalid } {
     let timeline = parse_timeline(source)?
-    let first = frame_at(timeline,0,assets)?
-    let out = animation_header(first,timeline)?
-    add_frame(mut out,first,0,timeline.fps)
+    let previous = frame_at(timeline,0,assets)?
+    let out = animation_header(previous,timeline)?
+    add_frame(mut out,previous,full_image(previous),0,timeline.fps)
     for i in 1..timeline.frames {
         let img = frame_at(timeline,i,assets)?
-        if img.width != first.width || img.height != first.height {
+        if img.width != previous.width || img.height != previous.height {
             fail Invalid { why: "frame $i changed canvas size" }
         }
-        add_frame(mut out,img,i,timeline.fps)
+        let area = difference_bounds(previous,img)
+        add_frame(mut out,img,area,i,timeline.fps)
+        previous = move img
     }
     chunk(mut out,"IEND",[])
     out

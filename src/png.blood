@@ -56,20 +56,10 @@ fn png_header(img: Image) -> Vec<u8> {
     out
 }
 
-fn png_data(img: Image) -> Vec<u8> {
-    let stride = img.width*4
-    let raw: Vec<u8> = []
-    for y in 0..img.height {
-        raw.push(0)
-        raw.push_bytes(img.pixels.slice(y * stride, (y + 1) * stride))
-    }
-    stored(raw)
-}
-
 pub fn png(img: Image) -> Vec<u8> fails { Invalid } {
     validate(img)?
     let out = png_header(img)
-    chunk(mut out, "IDAT", png_data(img))
+    chunk(mut out, "IDAT", patch_data(img,full_image(img)))
     chunk(mut out, "IEND", [])
     out
 }
