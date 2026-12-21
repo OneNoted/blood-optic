@@ -1,6 +1,6 @@
 namespace optic
 
-const USAGE: str = "usage: optic render SCENE.optic OUTPUT.png\n       optic solid WIDTH HEIGHT RRGGBB[AA] OUTPUT.png\n       optic convert INPUT.png OUTPUT.png\n       optic info INPUT.png\n       optic over BASE TOP X Y OPACITY linear|srgb [MODE] OUTPUT.png\n       optic mask INPUT MATTE MODE OUTPUT.png\n       optic extract INPUT CHANNEL OUTPUT.png\n       optic gradient W H ANGLE SPACE STOPS OUTPUT.png\n       optic radial W H X Y RADIUS SPACE STOPS OUTPUT.png"
+const USAGE: str = "usage: optic resize INPUT W H METHOD SPACE OUTPUT.png\n       optic render SCENE.optic OUTPUT.png\n       optic solid WIDTH HEIGHT RRGGBB[AA] OUTPUT.png\n       optic convert INPUT.png OUTPUT.png\n       optic info INPUT.png\n       optic over BASE TOP X Y OPACITY linear|srgb [MODE] OUTPUT.png\n       optic mask INPUT MATTE MODE OUTPUT.png\n       optic extract INPUT CHANNEL OUTPUT.png\n       optic gradient W H ANGLE SPACE STOPS OUTPUT.png\n       optic radial W H X Y RADIUS SPACE STOPS OUTPUT.png"
 
 fn size(s: str) -> u64 fails { Invalid } {
     std.text.parse_u64(s) ?? fail Invalid { why: "expected pixel count: $s" }
@@ -39,6 +39,12 @@ pub fn main() -> u8 {
             }
             if args.len() == 2 && args[0] == "info" {
                 std.sys.Stdio.println(inspect(std.sys.Fs.read(args[1])?)?)
+                return 0
+            }
+            if args.len() == 7 && args[0] == "resize" {
+                let image = decode(std.sys.Fs.read(args[1])?)?
+                let out = resize(image,size(args[2])?,size(args[3])?,args[4],blend_space(args[5])?)?
+                std.sys.Fs.write(args[6],png(out)?)?
                 return 0
             }
             if args.len() == 3 && args[0] == "render" {

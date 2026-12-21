@@ -1,0 +1,21 @@
+namespace optic
+
+fn nearest_method(method: str) -> bool fails { Invalid } {
+    if method == "nearest" { return true }
+    if method == "bilinear" { return false }
+    fail Invalid { why: "expected nearest or bilinear" }
+}
+
+pub fn resize(img: Image, w: u64, h: u64, method: str, linear: bool) -> Image fails { Invalid } {
+    validate(img)?
+    let nearest = nearest_method(method)?
+    let out = solid(w,h,clear())?
+    for y in 0..h {
+        let v = (y.to_f64()+0.5)*img.height.to_f64()/h.to_f64()
+        for x in 0..w {
+            let u = (x.to_f64()+0.5)*img.width.to_f64()/w.to_f64()
+            write_pixel(mut out,x,y,resample(img,u,v,nearest,linear,true))
+        }
+    }
+    out
+}

@@ -1,0 +1,20 @@
+namespace optic
+
+test "nearest resize keeps exact samples including hidden RGB" {
+    let source = solid(2,1,color("00ff0000")?)?
+    write_pixel(mut source,1,0,color("ff0000")?)
+    let img = resize(source,3,3,"nearest",true)?
+    assert read_pixel(img,0,1) == color("00ff0000")?
+    assert read_pixel(img,1,2) == color("ff0000")?
+    let smooth = resize(source,3,3,"bilinear",true)?
+    assert read_pixel(smooth,1,2) == color("ff000080")?
+    assert read_pixel(smooth,2,2) == color("ff0000")?
+}
+
+test "bilinear resize averages two axes without intermediate rounding" {
+    let source = render("canvas 2 2 000000\nfill ffffff\nrect 0 0 1 1")?
+    let a = resize(source,1,1,"bilinear",false)?
+    let b = resize(source,1,1,"bilinear",true)?
+    assert read_pixel(a,0,0) == color("404040")?
+    assert read_pixel(b,0,0) == color("898989")?
+}
