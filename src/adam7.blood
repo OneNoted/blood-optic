@@ -1,0 +1,58 @@
+namespace optic
+
+@derive(Copy)
+struct Pass {
+    x: u64
+    y: u64
+    dx: u64
+    dy: u64
+    width: u64
+    height: u64
+}
+
+fn adam7(w: u64, h: u64) -> Vec<Pass> {
+    let xs: [u64; 7] = [0,4,0,2,0,1,0]
+    let ys: [u64; 7] = [0,0,4,0,2,0,1]
+    let dx: [u64; 7] = [8,8,4,4,2,2,1]
+    let dy: [u64; 7] = [8,8,8,4,4,2,2]
+    let passes: Vec<Pass> = []
+    for i in 0..7 {
+        if xs[i] >= w || ys[i] >= h { continue }
+        passes.push(Pass {
+            x: xs[i], y: ys[i], dx: dx[i], dy: dy[i]
+            width: (w-xs[i]+dx[i]-1)/dx[i]
+            height: (h-ys[i]+dy[i]-1)/dy[i]
+        })
+    }
+    passes
+}
+
+fn pass_bytes(pass: Pass, bits: u64) -> u64 {
+    ((pass.width*bits+7)/8+1)*pass.height
+}
+
+fn deinterlace(p: Png) -> Image fails { Invalid } {
+    let passes = adam7(p.width,p.height)
+    let bits = p.depth*p.channels
+    let size: u64 = 0
+    for pass in passes { size += pass_bytes(pass,bits) }
+    let raw = inflate(p.compressed,size)?
+    let out = solid(p.width,p.height,clear())?
+    let offset: u64 = 0
+    for pass in passes {
+        let end = offset+pass_bytes(pass,bits)
+        let part = Png {
+            width: pass.width, height: pass.height, depth: p.depth, kind: p.kind
+            channels: p.channels, palette: p.palette.clone(), alpha: p.alpha.clone()
+        }
+        let img = unpack_pixels(part,raw.slice(offset,end))?
+        for y in 0..pass.height {
+            for x in 0..pass.width {
+                let c = read_pixel(img,x,y)
+                write_pixel(mut out,pass.x+x*pass.dx,pass.y+y*pass.dy,c)
+            }
+        }
+        offset = end
+    }
+    out
+}

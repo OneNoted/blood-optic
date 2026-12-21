@@ -1,0 +1,33 @@
+namespace optic
+
+test "Adam7 covers each address exactly once for small dimensions" {
+    for h in 1..11 {
+        for w in 1..11 {
+            let seen = solid(w,h,clear())?
+            let count: u64 = 0
+            for pass in adam7(w,h) {
+                for j in 0..pass.height {
+                    for i in 0..pass.width {
+                        let x = pass.x+i*pass.dx
+                        let y = pass.y+j*pass.dy
+                        assert x < w && y < h
+                        assert read_pixel(seen,x,y).a == 0
+                        write_pixel(mut seen,x,y,Color { r: 0, g: 0, b: 0 })
+                        count += 1
+                    }
+                }
+            }
+            assert count == w*h
+        }
+    }
+}
+
+test "packed pass widths are padded and previous rows reset" {
+    let raw: Vec<u8> = [0,128,2,0,2,128,2,0]
+    let p = Png { width: 3, height: 2, depth: 1, interlaced: true, compressed: stored(raw) }
+    let img = decode_pixels(p)?
+    assert read_pixel(img,0,0).r == 255
+    assert read_pixel(img,1,0).r == 255
+    assert read_pixel(img,2,0).r == 0
+    assert read_pixel(img,0,1).r == 0
+}

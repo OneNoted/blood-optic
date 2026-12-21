@@ -19,6 +19,7 @@ fn inflate(data: Vec<u8>, expected: u64) -> Vec<u8> fails { Invalid } {
 }
 
 struct Png {
+    interlaced: bool = false
     kind: u8 = 0
     depth: u64 = 8
     channels: u64 = 1
@@ -62,7 +63,8 @@ fn parse_png(bytes: Vec<u8>) -> Png fails { Invalid } {
             p.depth = bytes[start+8].to_u64()
             p.kind = bytes[start+9]
             p.channels = channel_count(p.kind,p.depth)?
-            if bytes[start+10] != 0 || bytes[start+11] != 0 || bytes[start+12] != 0 {
+            p.interlaced = bytes[start+12] == 1
+            if bytes[start+10] != 0 || bytes[start+11] != 0 || bytes[start+12] > 1 {
                 fail Invalid { why: "unsupported PNG compression, filter or interlace method" }
             }
         } else if tag == "PLTE" || tag == "tRNS" {
@@ -89,9 +91,16 @@ pub fn decode(bytes: Vec<u8>) -> Image fails { Invalid } {
 }
 
 fn decode_pixels(p: Png) -> Image fails { Invalid } {
+    if p.interlaced { return deinterlace(p)? }
     let bits = p.depth * p.channels
     let stride = (p.width * bits + 7) / 8
     let raw = inflate(p.compressed,(stride+1)*p.height)?
+    unpack_pixels(p,raw)?
+}
+
+fn unpack_pixels(p: Png, raw: Vec<u8>) -> Image fails { Invalid } {
+    let bits = p.depth*p.channels
+    let stride = (p.width*bits+7)/8
     let pixels = unfilter(raw,stride,(bits+7)/8)?
     if p.kind == 6 && p.depth == 8 { return Image { width: p.width, height: p.height, pixels: move pixels } }
     expand(p,pixels,stride)?
