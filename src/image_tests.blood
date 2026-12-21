@@ -1,0 +1,25 @@
+namespace optic
+
+test "solid RGBA and exact PNG bytes" {
+    let c = color("#E060c880")?
+    assert c.r == 224 && c.g == 96 && c.b == 200 && c.a == 128
+    let img = solid(2,3,c)?
+    assert read_pixel(img,1,2) == c
+    let bytes = png(img)?
+    assert bytes[0] == 137 && bytes[19] == 2 && bytes[23] == 3
+    assert bytes[bytes.len()-1] == 130
+}
+
+fn valid_color(s: str) -> bool {
+    let c = color(s) ?? return false
+    true
+}
+
+test "dimension and color validation" {
+    for s in ["", "#123", "FFeesz", "011223344"] {
+        assert !valid_color(s)
+    }
+    let bad = solid(0,1,color("abcdef")?) ?? Image { width: 0, height: 0 }
+    assert bad.height == 0
+    assert adler(std.text.to_bytes("Wikipedia")) == 300286872
+}

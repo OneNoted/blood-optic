@@ -1,0 +1,67 @@
+namespace optic
+
+fn big32(mut out: Vec<u8>, n: u64) {
+    out.push(((n >> 24) & 255).to_u8())
+    out.push(((n >> 16) & 255).to_u8())
+    out.push(((n >> 8) & 255).to_u8())
+    out.push((n & 255).to_u8())
+}
+
+fn chunk(mut out: Vec<u8>, name: str, data: Vec<u8>) {
+    big32(mut out, data.len())
+    let start = out.len()
+    out.push_bytes(name)
+    out.push_bytes(data)
+    let crc = std.hash.crc32(out.slice(start, out.len()))
+    big32(mut out, crc.to_u64())
+}
+
+fn adler(data: Vec<u8>) -> u64 {
+    let a: u64 = 1
+    let b: u64 = 0
+    for v in data {
+        a = (a + v.to_u64()) % 65521
+        b = (b + a) % 65521
+    }
+    b * 65536 + a
+}
+
+fn stored(data: Vec<u8>) -> Vec<u8> {
+    let out: Vec<u8> = [120,1]
+    let start: u64 = 0
+    loop {
+        let left = data.len() - start
+        let n = if left > 65535 { 65535 } else { left }
+        out.push(if n == left { 1u8 } else { 0u8 })
+        out.push((n & 255).to_u8())
+        out.push((n >> 8).to_u8())
+        out.push((255 - (n & 255)).to_u8())
+        out.push((255 - (n >> 8)).to_u8())
+        out.push_bytes(data.slice(start, start + n))
+        start += n
+        if start == data.len() { break }
+    }
+    big32(mut out, adler(data))
+    out
+}
+
+pub fn png(img: Image) -> Vec<u8> fails { Invalid } {
+    dimensions(img.width, img.height)?
+    let stride = img.width * 4
+    if img.pixels.len() != stride * img.height { fail Invalid { why: "RGBA buffer size mismatch" } }
+    let out: Vec<u8> = [137,80,78,71,13,10,26,10]
+    let header: Vec<u8> = []
+    big32(mut header, img.width)
+    big32(mut header, img.height)
+    let format: Vec<u8> = [8,6,0,0,0]
+    header.push_bytes(format)
+    chunk(mut out, "IHDR", header)
+    let raw: Vec<u8> = []
+    for y in 0..img.height {
+        raw.push(0)
+        raw.push_bytes(img.pixels.slice(y * stride, (y + 1) * stride))
+    }
+    chunk(mut out, "IDAT", stored(raw))
+    chunk(mut out, "IEND", [])
+    out
+}

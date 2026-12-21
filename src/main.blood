@@ -1,0 +1,23 @@
+namespace optic
+
+const USAGE: str = "usage: optic solid WIDTH HEIGHT RRGGBB[AA] OUTPUT.png"
+
+fn size(s: str) -> u64 fails { Invalid } {
+    std.text.parse_u64(s) ?? fail Invalid { why: "expected pixel count: $s" }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio, std.os.Libc } {
+        let args = std.os.args()
+        if args.len() == 1 && args[0] == "--help" { std.sys.Stdio.println(USAGE); return 0 }
+        try {
+            if args.len() != 5 || args[0] != "solid" { fail Invalid { why: USAGE } }
+            let image = solid(size(args[1])?, size(args[2])?, color(args[3])?)?
+            std.sys.Fs.write(args[4], png(image)?)?
+            0u8
+        } catch {
+            Invalid { why } => { std.sys.Stdio.eprintln(why); 2u8 },
+            std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("$path: $kind"); 1u8 },
+        }
+    }
+}

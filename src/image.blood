@@ -1,0 +1,50 @@
+namespace optic
+
+pub struct Invalid { why: str }
+@derive(Copy, Eq)
+pub struct Color { r: u8, g: u8, b: u8, a: u8 = 255 }
+pub struct Image { width: u64, height: u64, pixels: Vec<u8> = [] }
+
+fn nibble(c: u8) -> u8 fails { Invalid } {
+    if c >= '0' && c <= '9' { return c - '0' }
+    if c >= 'a' && c <= 'f' { return c - 'a' + 10 }
+    if c >= 'A' && c <= 'F' { return c - 'A' + 10 }
+    fail Invalid { why: "invalid hexadecimal color digit" }
+}
+
+pub fn color(s: str) -> Color fails { Invalid } {
+    let i: u64 = if s.starts_with("#") { 1 } else { 0 }
+    let size = s.len() - i
+    if size != 6 && size != 8 { fail Invalid { why: "expected RRGGBB or RRGGBBAA" } }
+    let bytes: Vec<u8> = []
+    while i < s.len() {
+        bytes.push(nibble(s.byte(i))? * 16 + nibble(s.byte(i + 1))?)
+        i += 2
+    }
+    Color { r: bytes[0], g: bytes[1], b: bytes[2], a: if size == 8 { bytes[3] } else { 255 } }
+}
+
+fn dimensions(w: u64, h: u64) fails { Invalid } {
+    if w == 0 || h == 0 || w > 16384 || h > 16384 || w * h > 16777216 {
+        fail Invalid { why: "invalid image size ${w}x$h (max 16384 per side, 16777216 pixels)" }
+    }
+}
+
+pub fn solid(w: u64, h: u64, c: Color) -> Image fails { Invalid } {
+    dimensions(w,h)?
+    let image = Image { width: w, height: h }
+    let row: Vec<u8> = []
+    for x in 0..w {
+        row.push(c.r)
+        row.push(c.g)
+        row.push(c.b)
+        row.push(c.a)
+    }
+    for y in 0..h { image.pixels.push_bytes(row) }
+    image
+}
+
+fn read_pixel(img: Image, x: u64, y: u64) -> Color {
+    let i = (y * img.width + x) * 4
+    Color { r: img.pixels[i], g: img.pixels[i+1], b: img.pixels[i+2], a: img.pixels[i+3] }
+}
