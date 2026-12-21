@@ -85,7 +85,10 @@ fn parse_png(bytes: Vec<u8>) -> Png fails { Invalid } {
 }
 
 pub fn decode(bytes: Vec<u8>) -> Image fails { Invalid } {
-    let p = parse_png(bytes)?
+    decode_pixels(parse_png(bytes)?)?
+}
+
+fn decode_pixels(p: Png) -> Image fails { Invalid } {
     let bits = p.depth * p.channels
     let stride = (p.width * bits + 7) / 8
     let raw = inflate(p.compressed,(stride+1)*p.height)?

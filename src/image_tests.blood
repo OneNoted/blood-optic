@@ -23,3 +23,11 @@ test "dimension and color validation" {
     assert bad.height == 0
     assert adler(std.text.to_bytes("Wikipedia")) == 300286872
 }
+
+test "coverage bounds include partly transparent edges" {
+    let img = solid(3,3,color("ff000000")?)?
+    assert inspect(png(img)?)?.contains("visible empty")
+    img.pixels[19] = 128
+    img.pixels[35] = 255
+    assert inspect(png(img)?)? == "PNG 3x3 depth 8 type 6\ntransparent 7\npartial 1\nvisible 1 1 2 2"
+}
