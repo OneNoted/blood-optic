@@ -17,3 +17,23 @@ test "seeded noise respects opacity and ramp" {
     assert read_pixel(a,2,2).r != read_pixel(a,1,2).r
     assert read_pixel(a,1,2).g == 0
 }
+
+test "halftone ink and paper respect original coverage" {
+    let img = render("canvas 2 1 00000080\nfill ffffff\nrect 1 0 1 1\nhalftone 8 15 12345680 ffeedd")?
+    assert read_pixel(img,0,0) == color("12345640")?
+    assert read_pixel(img,1,0) == color("ffeedd")?
+}
+
+test "screen rank approximately preserves a flat tone across rotations" {
+    let img = render("canvas 24 24 808080\nspace srgb\nhalftone 6 30 000000 ffffff")?
+    let sum = 0.0
+    for i in 0..576 { sum += img.pixels[i*4].to_f64() }
+    assert (sum/576.0-128.0).abs() < 3.0
+}
+
+test "grain shifts channels together and preserves opacity" {
+    let img = render("canvas 4 2 66778833\ngrain 51 0.1")?
+    let c = read_pixel(img,2,1)
+    assert c.r+17 == c.g && c.g+17 == c.b
+    assert c.a == 51
+}

@@ -26,6 +26,12 @@ fn instruction(mut s: Studio, args: Vec<str>, line: u64) fails { Invalid } {
     } else if op == "end" {
         arity(args,0)?
         finish_group(mut s)?
+    } else if op == "grain" {
+        arity(args,2)?
+        grain(mut s.img,size(args[1])?,opacity(args[2])?)?
+    } else if op == "halftone" {
+        arity(args,4)?
+        halftone(mut s.img,number(args[1])?,number(args[2])?,color(args[3])?,color(args[4])?,s.paint.layer.linear)?
     } else if op == "noise" || op == "turbulence" {
         texture(mut s,args)?
     } else if op == "curve" {

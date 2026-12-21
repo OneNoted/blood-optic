@@ -1,0 +1,72 @@
+namespace optic
+
+fn grain_pixel(c: Color, x: u64, y: u64, seed: u64, strength: f64) -> Color {
+    let n = (lattice(x,y,seed)*2.0-1.0)*strength
+    Color { r: byte(unit(c.r)+n), g: byte(unit(c.g)+n), b: byte(unit(c.b)+n), a: c.a }
+}
+
+pub fn grain(mut img: Image, seed: u64, strength: f64) fails { Invalid } {
+    validate(img)?
+    if seed > 4294967295 || !(strength >= 0.0 && strength <= 1.0) {
+        fail Invalid { why: "expected 32-bit grain seed and strength 0..1" }
+    }
+    for y in 0..img.height {
+        for x in 0..img.width {
+            let p = grain_pixel(read_pixel(img,x,y),x,y,seed,strength)
+            write_pixel(mut img,x,y,p)
+        }
+    }
+}
+
+@derive(Copy)
+struct Screen {
+    dx: f64
+    dy: f64
+    ink: Color
+    paper: Color
+    linear: bool
+}
+
+fn threshold(screen: Screen, x: f64, y: f64) -> f64 {
+    let u = x*screen.dx+y*screen.dy
+    let v = y*screen.dx-x*screen.dy
+    let d = (u-u.floor()-0.5).abs()+(v-v.floor()-0.5).abs()
+    if d <= 0.5 { return 2.0*d*d }
+    1.0-2.0*(1.0-d)*(1.0-d)
+}
+
+fn ink_area(screen: Screen, x: f64, y: f64, density: f64) -> f64 {
+    if density <= 0.0 { return 0.0 }
+    if density >= 1.0 { return 1.0 }
+    let count: u64 = 0
+    for j in 0..4 {
+        for i in 0..4 {
+            let u = x+(i.to_f64()+0.5)*0.25
+            let v = y+(j.to_f64()+0.5)*0.25
+            if threshold(screen,u,v) < density { count += 1 }
+        }
+    }
+    count.to_f64()/16.0
+}
+
+fn screen_pixel(c: Color, x: u64, y: u64, screen: Screen) -> Color {
+    let light = luminance(c)
+    if !screen.linear { light = unit(encode_channel(light,true)) }
+    let coverage = ink_area(screen,x.to_f64(),y.to_f64(),1.0-light)
+    let p = fade(screen.paper,screen.ink,coverage,screen.linear)
+    p.a = byte(unit(p.a)*unit(c.a))
+    p
+}
+
+pub fn halftone(mut img: Image, pitch: f64, degrees: f64, ink: Color, paper: Color, linear: bool) fails { Invalid } {
+    validate(img)?
+    if !(pitch >= 1.0 && pitch <= 16384.0) { fail Invalid { why: "screen pitch must be 1..16384" } }
+    let m = rotation(degrees)?
+    let screen = Screen { dx: m.a/pitch, dy: m.b/pitch, ink: ink, paper: paper, linear: linear }
+    for y in 0..img.height {
+        for x in 0..img.width {
+            let p = screen_pixel(read_pixel(img,x,y),x,y,screen)
+            write_pixel(mut img,x,y,p)
+        }
+    }
+}
