@@ -1,10 +1,16 @@
 namespace optic
 
-struct Key { at: u64, value: f64 }
+struct Key {
+    at: u64
+    value: f64 = 0.0
+    ink: Color = Color { r: 0, g: 0, b: 0 }
+}
 
 struct Track {
     name: str
     easing: str
+    colored: bool = false
+    linear: bool = true
     keys: Vec<Key> = []
 }
 
@@ -29,7 +35,8 @@ fn timing(mut t: Timeline, args: Vec<str>) fails { Invalid } {
 }
 
 fn add_track(mut t: Timeline, args: Vec<str>) fails { Invalid } {
-    arity(args,3)?
+    let colored = args[0] == "palette"
+    arity(args,if colored { 4u64 } else { 3u64 })?
     let track = Track { name: args[1].clone(), easing: args[2].clone() }
     for prev in t.tracks {
         if prev.name == track.name { fail Invalid { why: "duplicate track: ${track.name}" } }
@@ -37,14 +44,21 @@ fn add_track(mut t: Timeline, args: Vec<str>) fails { Invalid } {
     if track.easing != "linear" && track.easing != "smooth" && track.easing != "hold" {
         fail Invalid { why: "expected linear, smooth or hold easing" }
     }
-    for item in args[3].split(",") {
+    if colored {
+        track.colored = true
+        track.linear = blend_space(args[3])?
+    }
+    for item in args[args.len()-1].split(",") {
         let pair = item.split_once(":") ?? fail Invalid { why: "expected FRAME:VALUE key" }
         let at = size(pair.before)?
         let n = track.keys.len()
         if at > t.frames || (n > 0 && at <= track.keys[n-1].at) {
             fail Invalid { why: "key positions must increase within the timeline" }
         }
-        track.keys.push(Key { at: at, value: number(pair.after)? })
+        let key = Key { at: at }
+        if colored { key.ink = color(pair.after)? }
+        else { key.value = number(pair.after)? }
+        track.keys.push(move key)
     }
     if track.keys.len() == 0 { fail Invalid { why: "empty track" } }
     t.tracks.push(move track)
@@ -61,7 +75,7 @@ fn parse_timeline(source: str) -> Timeline fails { Invalid } {
             if t.frames == 0 {
                 if args[0] != "timeline" { fail Invalid { why: "start with timeline FPS FRAMES PLAYS" } }
                 timing(mut t,args)?
-            } else if args[0] == "track" { add_track(mut t,args)? }
+            } else if args[0] == "track" || args[0] == "palette" { add_track(mut t,args)? }
             else { t.cues.push(Cue { line: n, args: move args }) }
         } catch { Invalid { why } => fail Invalid { why: "line $n: $why" } }
     }
@@ -69,25 +83,10 @@ fn parse_timeline(source: str) -> Timeline fails { Invalid } {
     t
 }
 
-fn value_at(track: Track, index: u64) -> f64 {
-    let prev = track.keys[0]
-    if index <= prev.at { return prev.value }
-    for i in 1..track.keys.len() {
-        let next = track.keys[i]
-        if index < next.at {
-            if track.easing == "hold" { return prev.value }
-            let t = (index-prev.at).to_f64()/(next.at-prev.at).to_f64()
-            if track.easing == "smooth" { t = smooth(t) }
-            return prev.value+(next.value-prev.value)*t
-        }
-        prev = next
-    }
-    prev.value
-}
-
 fn replacement(t: Timeline, name: str, index: u64) -> str fails { Invalid } {
     for track in t.tracks {
         if track.name == name {
+            if track.colored { return color_at(track,index) }
             let v = value_at(track,index)
             return "$v"
         }

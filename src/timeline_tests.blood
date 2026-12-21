@@ -22,3 +22,15 @@ test "motion errors identify the frame and source position" {
     } catch { Invalid { why } => why }
     assert message == "frame 2, line 3: unknown track: x"
 }
+
+test "palette tracks interpolate visible color independently from opacity" {
+    let source = "timeline 12 3 2\npalette p linear linear 0:ff00ff00,2:00ffee\ncanvas 2 2 @p"
+    assert read_pixel(frame(source,1,[])?,1,1) == color("00ffee80")?
+    assert read_pixel(frame(source,0,[])?,1,1) == color("ff00ff00")?
+}
+
+test "palette tracks choose their own working spaces" {
+    let t = parse_timeline("timeline 24 3 0\npalette a smooth linear 0:000000,2:ffffff\npalette b smooth srgb 0:000000,2:ffffff")?
+    assert color_at(t.tracks[0],1) == "bcbcbcff"
+    assert color_at(t.tracks[1],1) == "808080ff"
+}

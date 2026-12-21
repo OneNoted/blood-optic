@@ -1,0 +1,38 @@
+namespace optic
+
+struct Segment {
+    from: u64
+    to: u64
+    weight: f64
+}
+
+fn segment_at(track: Track, index: u64) -> Segment {
+    let i: u64 = 0
+    while i+1 < track.keys.len() && index >= track.keys[i+1].at { i += 1 }
+    let from = track.keys[i].at
+    if index <= from || i+1 == track.keys.len() || track.easing == "hold" {
+        return Segment { from: i, to: i, weight: 0.0 }
+    }
+    let t = (index-from).to_f64()/(track.keys[i+1].at-from).to_f64()
+    if track.easing == "smooth" { t = smooth(t) }
+    Segment { from: i, to: i+1, weight: t }
+}
+
+fn value_at(track: Track, index: u64) -> f64 {
+    let s = segment_at(track,index)
+    let a = track.keys[s.from].value
+    a+(track.keys[s.to].value-a)*s.weight
+}
+
+fn hex_byte(v: u8) -> str {
+    let digits = "0123456789abcdef"
+    let high = v.to_u64()/16
+    let low = v.to_u64()%16
+    "${digits[high..high+1]}${digits[low..low+1]}"
+}
+
+fn color_at(track: Track, index: u64) -> str {
+    let s = segment_at(track,index)
+    let c = fade(track.keys[s.from].ink,track.keys[s.to].ink,s.weight,track.linear)
+    "${hex_byte(c.r)}${hex_byte(c.g)}${hex_byte(c.b)}${hex_byte(c.a)}"
+}
