@@ -1,0 +1,18 @@
+namespace optic
+
+test "negative offsets clip source rows and positive offsets clip destination" {
+    let base = solid(3,3,color("000000")?)?
+    let top = solid(2,2,color("ffffff")?)?
+    write_pixel(mut top,1,0,color("ff0000")?)
+    composite(mut base,top,Layer { x: -1, y: 2, opacity: 0.5 })?
+    assert read_pixel(base,0,2) == color("bc0000")?
+    assert read_pixel(base,1,2) == color("000000")?
+    composite(mut base,top,Layer { x: -2 })?
+    assert read_pixel(base,0,0) == color("000000")?
+}
+
+test "layer argument validation" {
+    assert offset("-23")? == -23
+    assert (opacity("nan") ?? -1.0) == -1.0
+    assert (opacity("2") ?? -1.0) == -1.0
+}

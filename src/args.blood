@@ -1,0 +1,21 @@
+namespace optic
+
+fn offset(s: str) -> i64 fails { Invalid } {
+    let negative = s.starts_with("-")
+    let digits = if negative { s[1..s.len()] } else { s.clone() }
+    let n = size(digits)?
+    if n > 2147483647 { fail Invalid { why: "coordinate out of range" } }
+    if negative { -n.to_i64() } else { n.to_i64() }
+}
+
+fn blend_space(s: str) -> bool fails { Invalid } {
+    if s == "srgb" { return false }
+    if s != "linear" { fail Invalid { why: "expected linear or srgb" } }
+    true
+}
+
+fn opacity(s: str) -> f64 fails { Invalid } {
+    let v = std.num.parse_f64(s) ?? fail Invalid { why: "invalid opacity: $s" }
+    if !(v >= 0.0 && v <= 1.0) { fail Invalid { why: "opacity must be 0 to 1" } }
+    v
+}

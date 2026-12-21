@@ -46,9 +46,8 @@ fn stored(data: Vec<u8>) -> Vec<u8> {
 }
 
 pub fn png(img: Image) -> Vec<u8> fails { Invalid } {
-    dimensions(img.width, img.height)?
+    validate(img)?
     let stride = img.width * 4
-    if img.pixels.len() != stride * img.height { fail Invalid { why: "RGBA buffer size mismatch" } }
     let out: Vec<u8> = [137,80,78,71,13,10,26,10]
     let header: Vec<u8> = []
     big32(mut header, img.width)

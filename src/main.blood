@@ -1,6 +1,6 @@
 namespace optic
 
-const USAGE: str = "usage: optic solid WIDTH HEIGHT RRGGBB[AA] OUTPUT.png\n       optic convert INPUT.png OUTPUT.png\n       optic info INPUT.png"
+const USAGE: str = "usage: optic solid WIDTH HEIGHT RRGGBB[AA] OUTPUT.png\n       optic convert INPUT.png OUTPUT.png\n       optic info INPUT.png\n       optic over BASE TOP X Y OPACITY linear|srgb OUTPUT.png"
 
 fn size(s: str) -> u64 fails { Invalid } {
     std.text.parse_u64(s) ?? fail Invalid { why: "expected pixel count: $s" }
@@ -11,6 +11,14 @@ pub fn main() -> u8 {
         let args = std.os.args()
         if args.len() == 1 && args[0] == "--help" { std.sys.Stdio.println(USAGE); return 0 }
         try {
+            if args.len() == 8 && args[0] == "over" {
+                let layer = Layer { x: offset(args[3])?, y: offset(args[4])?, opacity: opacity(args[5])?, linear: blend_space(args[6])? }
+                let base = decode(std.sys.Fs.read(args[1])?)?
+                let top = decode(std.sys.Fs.read(args[2])?)?
+                composite(mut base,top,layer)?
+                std.sys.Fs.write(args[7],png(base)?)?
+                return 0
+            }
             if args.len() == 2 && args[0] == "info" {
                 std.sys.Stdio.println(inspect(std.sys.Fs.read(args[1])?)?)
                 return 0

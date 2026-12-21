@@ -48,3 +48,16 @@ fn read_pixel(img: Image, x: u64, y: u64) -> Color {
     let i = (y * img.width + x) * 4
     Color { r: img.pixels[i], g: img.pixels[i+1], b: img.pixels[i+2], a: img.pixels[i+3] }
 }
+
+fn validate(img: Image) fails { Invalid } {
+    dimensions(img.width,img.height)?
+    if img.pixels.len() != img.width*img.height*4 { fail Invalid { why: "RGBA buffer size mismatch" } }
+}
+
+fn write_pixel(mut img: Image, x: u64, y: u64, c: Color) {
+    let i = (y*img.width+x)*4
+    img.pixels[i] = c.r
+    img.pixels[i+1] = c.g
+    img.pixels[i+2] = c.b
+    img.pixels[i+3] = c.a
+}
