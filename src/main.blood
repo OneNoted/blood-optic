@@ -1,6 +1,6 @@
 namespace optic
 
-const USAGE: str = "usage: optic solid WIDTH HEIGHT RRGGBB[AA] OUTPUT.png\n       optic convert INPUT.png OUTPUT.png\n       optic info INPUT.png\n       optic over BASE TOP X Y OPACITY linear|srgb [MODE] OUTPUT.png"
+const USAGE: str = "usage: optic solid WIDTH HEIGHT RRGGBB[AA] OUTPUT.png\n       optic convert INPUT.png OUTPUT.png\n       optic info INPUT.png\n       optic over BASE TOP X Y OPACITY linear|srgb [MODE] OUTPUT.png\n       optic mask INPUT MATTE MODE OUTPUT.png\n       optic extract INPUT CHANNEL OUTPUT.png"
 
 fn size(s: str) -> u64 fails { Invalid } {
     std.text.parse_u64(s) ?? fail Invalid { why: "expected pixel count: $s" }
@@ -11,6 +11,18 @@ pub fn main() -> u8 {
         let args = std.os.args()
         if args.len() == 1 && args[0] == "--help" { std.sys.Stdio.println(USAGE); return 0 }
         try {
+            if args.len() == 5 && args[0] == "mask" {
+                let base = decode(std.sys.Fs.read(args[1])?)?
+                mask(mut base,decode(std.sys.Fs.read(args[2])?)?,args[3])?
+                std.sys.Fs.write(args[4],png(base)?)?
+                return 0
+            }
+            if args.len() == 4 && args[0] == "extract" {
+                let base = decode(std.sys.Fs.read(args[1])?)?
+                extract(mut base,args[2])?
+                std.sys.Fs.write(args[3],png(base)?)?
+                return 0
+            }
             if (args.len() == 8 || args.len() == 9) && args[0] == "over" {
                 let layer = Layer { x: offset(args[3])?, y: offset(args[4])?, opacity: opacity(args[5])?, linear: blend_space(args[6])? }
                 if args.len() == 9 { layer.mode = args[7].clone() }
