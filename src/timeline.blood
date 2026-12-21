@@ -1,0 +1,121 @@
+namespace optic
+
+struct Key { at: u64, value: f64 }
+
+struct Track {
+    name: str
+    easing: str
+    keys: Vec<Key> = []
+}
+
+struct Cue { args: Vec<str>, line: u64 }
+
+struct Timeline {
+    fps: u64 = 0
+    frames: u64 = 0
+    plays: u64 = 0
+    tracks: Vec<Track> = []
+    cues: Vec<Cue> = []
+}
+
+fn timing(mut t: Timeline, args: Vec<str>) fails { Invalid } {
+    arity(args,3)?
+    t.fps = size(args[1])?
+    t.frames = size(args[2])?
+    t.plays = size(args[3])?
+    if t.fps == 0 || t.fps > 120 || t.frames == 0 || t.frames > 1000 || t.plays > 4294967295 {
+        fail Invalid { why: "expected 1..120 fps, 1..1000 frames and a 32-bit play count" }
+    }
+}
+
+fn add_track(mut t: Timeline, args: Vec<str>) fails { Invalid } {
+    arity(args,3)?
+    let track = Track { name: args[1].clone(), easing: args[2].clone() }
+    for prev in t.tracks {
+        if prev.name == track.name { fail Invalid { why: "duplicate track: ${track.name}" } }
+    }
+    if track.easing != "linear" && track.easing != "smooth" && track.easing != "hold" {
+        fail Invalid { why: "expected linear, smooth or hold easing" }
+    }
+    for item in args[3].split(",") {
+        let pair = item.split_once(":") ?? fail Invalid { why: "expected FRAME:VALUE key" }
+        let at = size(pair.before)?
+        let n = track.keys.len()
+        if at > t.frames || (n > 0 && at <= track.keys[n-1].at) {
+            fail Invalid { why: "key positions must increase within the timeline" }
+        }
+        track.keys.push(Key { at: at, value: number(pair.after)? })
+    }
+    if track.keys.len() == 0 { fail Invalid { why: "empty track" } }
+    t.tracks.push(move track)
+}
+
+fn parse_timeline(source: str) -> Timeline fails { Invalid } {
+    let t = Timeline {}
+    let n: u64 = 0
+    for line in source.split("\n") {
+        n += 1
+        let args = tokens(line)
+        if args.len() == 0 { continue }
+        try {
+            if t.frames == 0 {
+                if args[0] != "timeline" { fail Invalid { why: "start with timeline FPS FRAMES PLAYS" } }
+                timing(mut t,args)?
+            } else if args[0] == "track" { add_track(mut t,args)? }
+            else { t.cues.push(Cue { line: n, args: move args }) }
+        } catch { Invalid { why } => fail Invalid { why: "line $n: $why" } }
+    }
+    if t.frames == 0 { fail Invalid { why: "missing timeline" } }
+    t
+}
+
+fn value_at(track: Track, index: u64) -> f64 {
+    let prev = track.keys[0]
+    if index <= prev.at { return prev.value }
+    for i in 1..track.keys.len() {
+        let next = track.keys[i]
+        if index < next.at {
+            if track.easing == "hold" { return prev.value }
+            let t = (index-prev.at).to_f64()/(next.at-prev.at).to_f64()
+            if track.easing == "smooth" { t = smooth(t) }
+            return prev.value+(next.value-prev.value)*t
+        }
+        prev = next
+    }
+    prev.value
+}
+
+fn replacement(t: Timeline, name: str, index: u64) -> str fails { Invalid } {
+    for track in t.tracks {
+        if track.name == name {
+            let v = value_at(track,index)
+            return "$v"
+        }
+    }
+    fail Invalid { why: "unknown track: $name" }
+}
+
+fn frame_at(t: Timeline, index: u64, assets: Vec<Asset>) -> Image fails { Invalid } {
+    if index >= t.frames { fail Invalid { why: "frame $index outside timeline" } }
+    let s = Studio {}
+    for asset in assets { register(mut s,asset.name,asset.image)? }
+    for cue in t.cues {
+        let args = cue.args.clone()
+        try {
+            for i in 1..args.len() {
+                if args[i].starts_with("@") {
+                    let name = args[i][1..args[i].len()]
+                    args[i] = replacement(t,name,index)?
+                }
+            }
+            instruction(mut s,args,cue.line)?
+        } catch {
+            Invalid { why } => fail Invalid { why: "frame $index, line ${cue.line}: $why" },
+        }
+    }
+    finish_scene(mut s)?
+}
+
+pub fn frame(source: str, index: u64, assets: Vec<Asset>) -> Image fails { Invalid } {
+    frame_at(parse_timeline(source)?,index,assets)?
+}

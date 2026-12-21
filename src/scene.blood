@@ -112,6 +112,10 @@ fn draw_scene(mut s: Studio, source: str) -> Image fails { Invalid } {
             Invalid { why } => fail Invalid { why: "line $n: $why" },
         }
     }
+    finish_scene(mut s)?
+}
+
+fn finish_scene(mut s: Studio) -> Image fails { Invalid } {
     if s.img.width == 0 { fail Invalid { why: "missing canvas" } }
     if s.stack.len() > 0 {
         let at = s.stack[s.stack.len()-1].line
