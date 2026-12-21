@@ -1,0 +1,39 @@
+namespace optic
+
+fn tone_weight(x: f64, low: f64, high: f64, feather: f64) -> f64 {
+    let distance = maximum(low-x,x-high)
+    if distance <= 0.0 { return 1.0 }
+    if distance >= feather { return 0.0 }
+    smooth(1.0-distance/feather)
+}
+
+fn mask_size(src: [u8], coverage: [u8]) -> bool {
+    coverage.len > 0 && coverage.len <= 16777216 && src.len == coverage.len*4
+}
+
+@export("select_range")
+fn select_range(src: [u8], mut coverage: [u8], low: f64, high: f64, feather: f64, invert: bool) -> bool {
+    if !mask_size(src,coverage) { return false }
+    if !(low >= 0.0 && low <= high && high <= 1.0 && feather >= 0.0 && feather <= 1.0) { return false }
+    for i in 0..coverage.len {
+        let c = rgba(src,4*i)
+        let light = unit(encode_channel(luminance(c),true))
+        let amount = tone_weight(light,low,high,feather)
+        if invert { amount = 1.0-amount }
+        coverage[i] = if c.a == 0 { 0u8 } else { byte(amount) }
+    }
+    true
+}
+
+@export("show_mask")
+fn show_mask(coverage: [u8], mut out: [u8], strength: f64) -> bool {
+    if !mask_size(out,coverage) || !(strength >= 0.0 && strength <= 1.0) { return false }
+    let ink = Color { r: 255, g: 73, b: 88 }
+    for i in 0..coverage.len {
+        let p = rgba(out,4*i)
+        let amount = strength*unit(coverage[i])
+        let tint = interpolate(p,ink,amount,unit(p.a),false)
+        put_rgba(mut out,4*i,tint)
+    }
+    true
+}

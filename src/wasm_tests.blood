@@ -34,3 +34,15 @@ test "develop keeps the original, partial mask and comparison split separate" {
     assert out[8] > 152 && out[8] < 176
     assert out[15] == 128
 }
+
+test "range selection excludes invisible samples and feathers shadows" {
+    let src: [u8; 16] = [0,0,0,255,64,64,64,255,255,255,255,255,0,0,0,0]
+    let mask: [u8; 4] = [0;4]
+    assert select_range(src,mut mask,0.0,0.125,0.25,false)
+    assert mask[0] == 255 && mask[2] == 0 && mask[3] == 0
+    assert mask[1] > 120 && mask[1] < 128
+    assert select_range(src,mut mask,0.0,0.5,0.0,true)
+    assert mask[0] == 0 && mask[1] == 0 && mask[2] == 255
+    assert show_mask(mask,mut src,1.0)
+    assert src[0] == 0 && src[9] == 73 && src[15] == 0
+}
