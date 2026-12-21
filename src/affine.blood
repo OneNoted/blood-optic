@@ -1,0 +1,54 @@
+namespace optic
+
+@derive(Copy)
+pub struct Affine {
+    a: f64 = 1.0
+    b: f64 = 0.0
+    c: f64 = 0.0
+    d: f64 = 1.0
+    tx: f64 = 0.0
+    ty: f64 = 0.0
+}
+
+fn coefficients(s: str) -> Affine fails { Invalid } {
+    let v = s.split(",")
+    if v.len() != 6 { fail Invalid { why: "expected a,b,c,d,tx,ty" } }
+    Affine {
+        a: number(v[0])?, b: number(v[1])?
+        c: number(v[2])?, d: number(v[3])?
+        tx: number(v[4])?, ty: number(v[5])?
+    }
+}
+
+fn inverse(m: Affine) -> Affine fails { Invalid } {
+    for v in [m.a,m.b,m.c,m.d,m.tx,m.ty] {
+        if !(v.abs() <= 1000000.0) { fail Invalid { why: "affine coefficient out of range" } }
+    }
+    let det = m.a*m.d-m.b*m.c
+    if det.abs() < 0.000000000001 { fail Invalid { why: "singular affine transform" } }
+    Affine {
+        a: m.d/det, b: -m.b/det
+        c: -m.c/det, d: m.a/det
+        tx: (m.c*m.ty-m.d*m.tx)/det
+        ty: (m.b*m.tx-m.a*m.ty)/det
+    }
+}
+
+fn transform(m: Affine, x: f64, y: f64) -> Point {
+    Point { x: m.a*x+m.c*y+m.tx, y: m.b*x+m.d*y+m.ty }
+}
+
+pub fn warp(src: Image, w: u64, h: u64, m: Affine, method: str, linear: bool) -> Image fails { Invalid } {
+    validate(src)?
+    let nearest = nearest_method(method)?
+    let back = inverse(m)?
+    let img = solid(w,h,clear())?
+    for y in 0..h {
+        for x in 0..w {
+            let at = transform(back,x.to_f64()+0.5,y.to_f64()+0.5)
+            if at.x < -0.5 || at.y < -0.5 || at.x > src.width.to_f64()+0.5 || at.y > src.height.to_f64()+0.5 { continue }
+            write_pixel(mut img,x,y,resample(src,at.x,at.y,nearest,linear,false))
+        }
+    }
+    img
+}
