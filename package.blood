@@ -1,0 +1,6 @@
+Package {
+    name: "optic"
+    version: "0.1.0"
+    src: "src"
+    entry: "optic.main"
+}
