@@ -1,0 +1,20 @@
+namespace optic
+
+test "packed solid colors compress across rows" {
+    let img = solid(32,32,color("a35d7f44")?)?
+    let bytes = pack(img)?
+    assert bytes.len() < 200
+    let copy = decode(bytes)?
+    for i in 0..img.pixels.len() { assert copy.pixels[i] == img.pixels[i] }
+}
+
+test "fixed codes span all literals and repeated matches" {
+    let raw: Vec<u8> = []
+    for j in 0..4 {
+        for i in 0..256 { raw.push(i.to_u8()) }
+    }
+    let packed = compressed(raw)
+    assert packed.len() < 350
+    let decoded = inflate(packed,raw.len())?
+    for i in 0..raw.len() { assert decoded[i] == raw[i] }
+}

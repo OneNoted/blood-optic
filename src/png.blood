@@ -63,3 +63,17 @@ pub fn png(img: Image) -> Vec<u8> fails { Invalid } {
     chunk(mut out, "IEND", [])
     out
 }
+
+pub fn pack(img: Image) -> Vec<u8> fails { Invalid } {
+    validate(img)?
+    let out = png_header(img)
+    let raw: Vec<u8> = []
+    let stride = img.width*4
+    for y in 0..img.height {
+        raw.push(0)
+        raw.push_bytes(img.pixels.slice(y*stride,(y+1)*stride))
+    }
+    chunk(mut out,"IDAT",compressed(raw))
+    chunk(mut out,"IEND",[])
+    out
+}
