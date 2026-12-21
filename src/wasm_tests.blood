@@ -1,0 +1,13 @@
+namespace optic
+
+test "grade slice validates controls and buffer length before mutation" {
+    let v: [u8; 4] = [255,0,0,50]
+    assert !grade_rgba(mut v[..3],0.0,1.0,0.0,0.0)
+    assert !grade_rgba(mut v,0.0,1.0,0.0,900.0)
+    assert v[0] == 255
+    assert grade_rgba(mut v,0.0,1.0,0.0,0.0)
+    assert v[0] == 136
+    assert v[1] == 136
+    assert v[2] == 136
+    assert v[3] == 50
+}

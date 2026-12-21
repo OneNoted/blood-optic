@@ -28,9 +28,13 @@ fn grade_pixel(c: Color, g: Grade) -> Color {
     Color { r: encode_channel(p.r,true), g: encode_channel(p.g,true), b: encode_channel(p.b,true), a: c.a }
 }
 
+fn valid_grade(ev: f64, contrast: f64, saturation: f64, hue: f64) -> bool {
+    ev.abs() <= 16.0 && contrast >= 0.01 && contrast <= 8.0 && saturation >= 0.0 && saturation <= 8.0 && hue.abs() <= 360.0
+}
+
 pub fn grade(mut img: Image, ev: f64, contrast: f64, saturation: f64, hue: f64) fails { Invalid } {
     validate(img)?
-    if !(ev.abs() <= 16.0 && contrast >= 0.01 && contrast <= 8.0 && saturation >= 0.0 && saturation <= 8.0 && hue.abs() <= 360.0) {
+    if !valid_grade(ev,contrast,saturation,hue) {
         fail Invalid { why: "expected exposure ±16, contrast 0.01..8, saturation 0..8, hue ±360" }
     }
     let g = grading(ev,contrast,saturation,hue)
