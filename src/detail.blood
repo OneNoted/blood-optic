@@ -1,0 +1,56 @@
+namespace optic
+
+fn sharpen(c: u8, mean: f64, amount: f64, threshold: f64) -> u8 {
+    let v = decode_channel(c,true)
+    let delta = v-mean
+    if amount > 0.0 && delta.abs() < threshold { return c }
+    encode_channel(v+amount*delta,true)
+}
+
+fn neighborhood(src: [u8], w: u64, h: u64, x: u64, y: u64) -> Sum {
+    let at = y*w+x
+    let avg = Sum {}
+    accumulate(mut avg,rgba(src,at*4),4.0,true)
+    let left = if x > 0 { at-1 } else { at }
+    let right = if x+1 < w { at+1 } else { at }
+    let above = if y > 0 { at-w } else { at }
+    let below = if y+1 < h { at+w } else { at }
+    accumulate(mut avg,rgba(src,left*4),1.0,true)
+    accumulate(mut avg,rgba(src,right*4),1.0,true)
+    accumulate(mut avg,rgba(src,above*4),1.0,true)
+    accumulate(mut avg,rgba(src,below*4),1.0,true)
+    avg
+}
+
+fn adjust_detail(c: Color, avg: Sum, amount: f64, threshold: f64) -> Color {
+    if avg.alpha <= 0.0 { return c }
+    Color {
+        r: sharpen(c.r,avg.r/avg.alpha,amount,threshold)
+        g: sharpen(c.g,avg.g/avg.alpha,amount,threshold)
+        b: sharpen(c.b,avg.b/avg.alpha,amount,threshold)
+        a: c.a
+    }
+}
+
+@export("detail")
+fn detail(src: [u8], coverage: [u8], mut out: [u8], width: u32, amount: f64, threshold: f64, split: f64) -> bool {
+    let w = width.to_u64()
+    if !valid_buffers(src,coverage,out,w) { return false }
+    if !(amount >= -1.0 && amount <= 4.0 && threshold >= 0.0 && threshold <= 1.0 && split >= 0.0 && split <= 1.0) {
+        return false
+    }
+    let h = coverage.len/w
+    let cut = (split*w.to_f64()).to_u64()
+    for y in 0..h {
+        for x in 0..w {
+            let at = y*w+x
+            let p = rgba(src,4*at)
+            if x >= cut && p.a > 0 && coverage[at] > 0 && amount != 0.0 {
+                let avg = neighborhood(src,w,h,x,y)
+                p = adjust_detail(p,avg,amount*unit(coverage[at]),threshold)
+            }
+            put_rgba(mut out,4*at,p)
+        }
+    }
+    true
+}

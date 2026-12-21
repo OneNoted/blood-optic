@@ -57,3 +57,17 @@ test "meter weights pixels by alpha and targets 18 percent light" {
     assert histogram(blank,mut bins)
     assert bins[255] == 0 && meter(bins) == 0.0
 }
+
+test "detail filter excludes transparent neighbors and respects split" {
+    let src: [u8; 12] = [255,0,0,0,128,128,128,255,255,255,255,255]
+    let mask: [u8; 3] = [255;3]
+    let out: [u8; 12] = [0;12]
+    assert detail(src,mask,mut out,3,-1.0,0.0,0.0)
+    assert out[4] > 128 && out[4] == out[5] && out[7] == 255
+    assert detail(src,mask,mut out,3,1.0,0.0,0.0)
+    assert out[4] < 128
+    assert detail(src,mask,mut out,3,1.0,0.5,0.0)
+    assert out[4] == 128
+    assert detail(src,mask,mut out,3,1.0,0.0,1.0)
+    assert out[4] == 128
+}
