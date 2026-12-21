@@ -16,6 +16,10 @@ mise run test
 mise run run -- --help
 ```
 
+## Offline editor
+
+Run `mise run studio` and open the printed file URL. The [Darkroom guide](docs/releases/v0.7.0.md) covers local color grading, soft selection brushes, before and after comparisons and export. The self-contained HTML includes a Blood WebAssembly module and both example illustrations.
+
 ## PNG tools
 
 ```sh
