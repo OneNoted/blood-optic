@@ -1,0 +1,52 @@
+namespace optic
+
+@derive(Copy)
+struct Treatment {
+    grade: Grade
+    vignette: f64
+    grain: f64
+    seed: u64
+    width: f64
+    height: f64
+}
+
+fn develop_pixel(c: Color, x: u64, y: u64, amount: u8, t: Treatment) -> Color {
+    if amount == 0 || c.a == 0 { return c }
+    let g = t.grade
+    if t.vignette != 0.0 {
+        let u = (2.0*x.to_f64()+1.0)/t.width-1.0
+        let v = (2.0*y.to_f64()+1.0)/t.height-1.0
+        let weight = smooth((u*u+v*v)*0.5)
+        g.gain = g.gain*2.0.pow(-t.vignette*weight)
+    }
+    let p = grade_pixel(c,g)
+    if t.grain > 0.0 { p = grain_pixel(p,x,y,t.seed,t.grain) }
+    if amount == 255 { return p }
+    interpolate(c,p,unit(amount),unit(c.a),true)
+}
+
+fn valid_buffers(src: [u8], coverage: [u8], out: [u8], w: u64) -> bool {
+    raster_size(coverage.len,w) && src.len == coverage.len*4 && out.len == src.len
+}
+
+@export("develop")
+fn develop(src: [u8], coverage: [u8], mut out: [u8], width: u32, ev: f64, contrast: f64, saturation: f64, hue: f64, vignette: f64, strength: f64, seed: u32, split: f64) -> bool {
+    let w = width.to_u64()
+    if !valid_buffers(src,coverage,out,w) || !valid_grade(ev,contrast,saturation,hue) { return false }
+    if !(vignette.abs() <= 8.0 && strength >= 0.0 && strength <= 1.0 && split >= 0.0 && split <= 1.0) { return false }
+    let h = coverage.len/w
+    let treatment = Treatment {
+        grade: grading(ev,contrast,saturation,hue), vignette: vignette
+        grain: strength, seed: seed.to_u64(), width: w.to_f64(), height: h.to_f64()
+    }
+    let cut = (split*w.to_f64()).to_u64()
+    for y in 0..h {
+        for x in 0..w {
+            let at = y*w+x
+            let p = rgba(src,4*at)
+            if x >= cut { p = develop_pixel(p,x,y,coverage[at],treatment) }
+            put_rgba(mut out,4*at,p)
+        }
+    }
+    true
+}

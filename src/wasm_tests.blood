@@ -23,3 +23,14 @@ test "mask brush clips and holds opacity when segments overlap" {
     assert v[7] == 0 && v[6] == 128
     assert !stroke(mut v,0,0.0,0.0,0.0,0.0,2.0,1.0,1.0,false)
 }
+
+test "develop keeps the original, partial mask and comparison split separate" {
+    let src: [u8; 16] = [128;16]
+    let mask: [u8; 4] = [255,0,128,255]
+    let out: [u8; 16] = [0;16]
+    assert develop(src,mask,mut out,4,1.0,1.0,1.0,0.0,0.0,0.0,0,0.25)
+    assert src[12] == 128
+    assert out[0] == 128 && out[4] == 128 && out[12] == 176
+    assert out[8] > 152 && out[8] < 176
+    assert out[15] == 128
+}
