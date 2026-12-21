@@ -25,3 +25,6 @@ run = "python tools/color_oracle.py"
 
 [tasks.geometry]
 run = "python tools/geometry_oracle.py"
+
+[tasks.resize]
+run = "python tools/resize_oracle.py"

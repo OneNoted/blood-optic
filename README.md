@@ -36,3 +36,7 @@ The Python oracle constructs its own packed PNGs and compares decoded bytes acro
 ## Blend and mask
 
 The [light study](docs/releases/v0.2.0.md) uses multistop gradients, screen blending and channel masks. Choose linear-light or encoded sRGB compositing. Run `mise run colors` to check all nine modes.
+
+## Framing and resampling
+
+Try `mise run run -- fit docs/point.png 128 128 contain area linear icon.png`. The [resampling guide](docs/releases/v0.4.0.md) covers the filters, centered crops, rotations and affine transforms. Verify with `mise run resize`.
