@@ -1,6 +1,6 @@
 namespace optic
 
-const USAGE: str = "usage: optic animate SCENE.optic OUTPUT.png [NAME=INPUT.png ...]\n       optic frame SCENE.optic INDEX OUTPUT.png [NAME=INPUT.png ...]\n       optic fit INPUT W H LAYOUT METHOD SPACE OUTPUT.png\n       optic rotate INPUT DEGREES METHOD SPACE OUTPUT.png\n       optic warp INPUT W H A,B,C,D,TX,TY METHOD SPACE OUTPUT.png\n       optic resize INPUT W H METHOD SPACE OUTPUT.png\n       optic render SCENE.optic OUTPUT.png [NAME=INPUT.png ...]\n       optic solid WIDTH HEIGHT RRGGBB[AA] OUTPUT.png\n       optic convert INPUT.png OUTPUT.png\n       optic info INPUT.png\n       optic over BASE TOP X Y OPACITY linear|srgb [MODE] OUTPUT.png\n       optic mask INPUT MATTE MODE OUTPUT.png\n       optic extract INPUT CHANNEL OUTPUT.png\n       optic gradient W H ANGLE SPACE STOPS OUTPUT.png\n       optic radial W H X Y RADIUS SPACE STOPS OUTPUT.png"
+const USAGE: str = "usage: optic sheet SCENE.optic COLUMNS OUTPUT.png [NAME=INPUT.png ...]\n       optic animate SCENE.optic OUTPUT.png [NAME=INPUT.png ...]\n       optic frame SCENE.optic INDEX OUTPUT.png [NAME=INPUT.png ...]\n       optic fit INPUT W H LAYOUT METHOD SPACE OUTPUT.png\n       optic rotate INPUT DEGREES METHOD SPACE OUTPUT.png\n       optic warp INPUT W H A,B,C,D,TX,TY METHOD SPACE OUTPUT.png\n       optic resize INPUT W H METHOD SPACE OUTPUT.png\n       optic render SCENE.optic OUTPUT.png [NAME=INPUT.png ...]\n       optic solid WIDTH HEIGHT RRGGBB[AA] OUTPUT.png\n       optic convert INPUT.png OUTPUT.png\n       optic info INPUT.png\n       optic over BASE TOP X Y OPACITY linear|srgb [MODE] OUTPUT.png\n       optic mask INPUT MATTE MODE OUTPUT.png\n       optic extract INPUT CHANNEL OUTPUT.png\n       optic gradient W H ANGLE SPACE STOPS OUTPUT.png\n       optic radial W H X Y RADIUS SPACE STOPS OUTPUT.png"
 
 fn size(s: str) -> u64 fails { Invalid } {
     std.text.parse_u64(s) ?? fail Invalid { why: "expected pixel count: $s" }
@@ -65,8 +65,10 @@ pub fn main() -> u8 {
                 std.sys.Fs.write(args[6],png(out)?)?
                 return 0
             }
-            if (args.len() >= 3 && (args[0] == "render" || args[0] == "animate")) || (args.len() >= 4 && args[0] == "frame") {
-                let target = if args[0] == "frame" { 3u64 } else { 2u64 }
+            let scene_op = args.len() >= 3 && (args[0] == "render" || args[0] == "animate")
+            let indexed = args.len() >= 4 && (args[0] == "frame" || args[0] == "sheet")
+            if scene_op || indexed {
+                let target = if indexed { 3u64 } else { 2u64 }
                 let scene = Studio {}
                 for i in (target+1)..args.len() {
                     let pair = args[i].split_once("=") ?? fail Invalid { why: "expected NAME=INPUT.png" }
@@ -79,6 +81,7 @@ pub fn main() -> u8 {
                     return 0
                 }
                 let image = if args[0] == "frame" { frame(source,size(args[2])?,scene.assets)? }
+                else if args[0] == "sheet" { sheet(source,size(args[2])?,scene.assets)? }
                 else { draw_scene(mut scene,source)? }
                 std.sys.Fs.write(args[target],png(image)?)?
                 return 0

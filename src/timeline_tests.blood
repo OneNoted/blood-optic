@@ -68,3 +68,21 @@ test "static animation holds are compact" {
     let bytes = animate("timeline 24 6 0\ncanvas 40 30 4477aa",[])?
     assert bytes.len() < 5600
 }
+
+test "sprite sheet packs frames in rows and keeps hidden color" {
+    let source = "timeline 12 3 0\npalette p linear srgb 0:abcdef00,1:334455,2:778899\ncanvas 3 2 @p"
+    let img = sheet(source,2,[])?
+    assert img.width == 6 && img.height == 4
+    assert read_pixel(img,0,0) == color("abcdef00")?
+    assert read_pixel(img,3,1) == color("334455")?
+    assert read_pixel(img,2,2) == color("778899")?
+    assert read_pixel(img,5,3) == clear()
+}
+
+test "sprite sheet rejects zero columns before rendering" {
+    let message = try {
+        let _ = sheet("timeline 24 20 1",0,[])?
+        ""
+    } catch { Invalid { why } => why }
+    assert message == "expected 1 to 20 columns"
+}
