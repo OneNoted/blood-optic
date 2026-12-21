@@ -16,3 +16,22 @@ test "layer argument validation" {
     assert (opacity("nan") ?? -1.0) == -1.0
     assert (opacity("2") ?? -1.0) == -1.0
 }
+
+test "separable modes apply only to covered backdrop" {
+    let red = color("ff0000")?
+    let blue = color("0000ff")?
+    let mode = Layer { mode: "multiply", linear: false }
+    assert compose(red,blue,mode) == color("000000")?
+    assert compose(color("ff000080")?,blue,mode) == color("00007f")?
+    assert compose(color("ff000000")?,blue,mode) == blue
+    mode.mode = "screen"
+    assert compose(red,blue,mode) == color("ff00ff")?
+}
+
+test "overlay and hard light exchange roles" {
+    assert blend(0.25,0.75,"overlay") == blend(0.75,0.25,"hard-light")
+    assert blend(0.75,0.25,"difference") == 0.5
+    assert blend(0.5,0.5,"exclusion") == 0.5
+    assert blend(0.75,0.25,"lighten") == 0.75
+    assert blend(0.75,0.25,"darken") == 0.25
+}

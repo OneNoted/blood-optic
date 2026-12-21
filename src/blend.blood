@@ -1,0 +1,46 @@
+namespace optic
+
+fn check_mode(mode: str) fails { Invalid } {
+    for name in ["normal","multiply","screen","overlay","hard-light","difference","lighten","darken","exclusion"] {
+        if mode == name { return }
+    }
+    fail Invalid { why: "unknown blend mode: $mode" }
+}
+
+fn hard_light(a: f64, b: f64) -> f64 {
+    if b <= 0.5 { return 2.0*a*b }
+    1.0 - 2.0*(1.0-a)*(1.0-b)
+}
+
+fn blend(a: f64, b: f64, mode: str) -> f64 {
+    if mode == "multiply" { return a*b }
+    if mode == "screen" { return a+b-a*b }
+    if mode == "overlay" { return hard_light(b,a) }
+    if mode == "hard-light" { return hard_light(a,b) }
+    if mode == "difference" { return (a-b).abs() }
+    if mode == "exclusion" { return a+b-2.0*a*b }
+    if mode == "lighten" { return if a > b { a } else { b } }
+    if mode == "darken" { return if a < b { a } else { b } }
+    b
+}
+
+fn blend_channel(bg: u8, fg: u8, coverage: f64, ratio: f64, layer: Layer) -> u8 {
+    let a = decode_channel(bg,layer.linear)
+    let b = decode_channel(fg,layer.linear)
+    let mixed = b + coverage*(blend(a,b,layer.mode)-b)
+    encode_channel(a+(mixed-a)*ratio,layer.linear)
+}
+
+fn compose(bg: Color, fg: Color, layer: Layer) -> Color {
+    if layer.mode == "normal" || bg.a == 0 { return over(bg,fg,layer.opacity,layer.linear) }
+    let coverage = unit(bg.a)
+    let opacity = unit(fg.a)*layer.opacity
+    let alpha = opacity + coverage*(1.0-opacity)
+    let ratio = opacity/alpha
+    Color {
+        r: blend_channel(bg.r,fg.r,coverage,ratio,layer)
+        g: blend_channel(bg.g,fg.g,coverage,ratio,layer)
+        b: blend_channel(bg.b,fg.b,coverage,ratio,layer)
+        a: byte(alpha)
+    }
+}

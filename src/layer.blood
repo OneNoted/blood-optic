@@ -5,6 +5,7 @@ pub struct Layer {
     y: i64 = 0
     opacity: f64 = 1.0
     linear: bool = true
+    mode: str = "normal"
 }
 
 struct Span { start: u64 = 0, target: u64 = 0, length: u64 = 0 }
@@ -20,6 +21,7 @@ fn clip(offset: i64, size: u64, canvas: u64) -> Span {
 pub fn composite(mut dst: Image, src: Image, layer: Layer) fails { Invalid } {
     validate(dst)?
     validate(src)?
+    check_mode(layer.mode)?
     if !(layer.opacity >= 0.0 && layer.opacity <= 1.0) { fail Invalid { why: "opacity must be 0 to 1" } }
     let xs = clip(layer.x,src.width,dst.width)
     let ys = clip(layer.y,src.height,dst.height)
@@ -29,7 +31,7 @@ pub fn composite(mut dst: Image, src: Image, layer: Layer) fails { Invalid } {
             if top.a == 0 { continue }
             let dx = xs.target+x
             let dy = ys.target+y
-            let pixel = over(read_pixel(dst,dx,dy),top,layer.opacity,layer.linear)
+            let pixel = compose(read_pixel(dst,dx,dy),top,layer)
             write_pixel(mut dst,dx,dy,pixel)
         }
     }
