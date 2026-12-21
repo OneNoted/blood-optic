@@ -56,3 +56,26 @@ fn image_command(mut s: Studio, args: Vec<str>) fails { Invalid } {
         composite(mut s.img,s.assets[index].image,style)?
     }
 }
+
+fn register(mut s: Studio, name: str, img: Image) fails { Invalid } {
+    validate(img)?
+    reserve(s,name,img.width*img.height)?
+    if tokens(name).len() != 1 || name.trim() != name || name.contains("\n") {
+        fail Invalid { why: "expected a single word for the image name" }
+    }
+    s.assets.push(Asset { name: name.clone(), image: img.clone() })
+}
+
+fn place(mut s: Studio, args: Vec<str>) fails { Invalid } {
+    arity(args,3)?
+    let name = args[1]
+    let index = locate(s.assets,name)
+    if index == s.assets.len() { fail Invalid { why: "unknown image: $name" } }
+    let linear = s.paint.layer.linear
+    let img = if args[0] == "place" {
+        fit(s.assets[index].image,s.img.width,s.img.height,args[2],args[3],linear)?
+    } else {
+        warp(s.assets[index].image,s.img.width,s.img.height,coefficients(args[2])?,args[3],linear)?
+    }
+    composite(mut s.img,img,s.paint.layer)?
+}

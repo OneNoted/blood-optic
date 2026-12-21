@@ -40,3 +40,22 @@ test "duplicate snapshots do not replace saved content" {
     } catch { Invalid { why } => why }
     assert message == "line 3: duplicate image: a"
 }
+
+test "bound images can be fitted and mapped into the scene" {
+    let source = solid(2,1,color("ec3193")?)?
+    let assets = [Asset { name: "tile", image: source }]
+    let img = render_with("canvas 4 4 00000000\nplace tile contain nearest\nwarp tile 1,0,0,1,1,0 nearest",assets)?
+    assert read_pixel(img,0,0) == clear()
+    assert read_pixel(img,1,0) == color("ec3193")?
+    assert read_pixel(img,3,2) == color("ec3193")?
+    assert read_pixel(img,3,3) == clear()
+}
+
+test "asset bindings reject whitespace" {
+    let message = try {
+        let asset = Asset { name: "two words", image: solid(1,1,clear())? }
+        let _ = render_with("canvas 2 2 000000",[asset])?
+        ""
+    } catch { Invalid { why } => why }
+    assert message == "expected a single word for the image name"
+}

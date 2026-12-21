@@ -17,6 +17,7 @@ fn instruction(mut s: Studio, args: Vec<str>, line: u64) fails { Invalid } {
         arity(args,3)?
         if s.img.width != 0 { fail Invalid { why: "duplicate canvas" } }
         s.img = solid(size(args[1])?,size(args[2])?,color(args[3])?)?
+        storage(s,0)?
         return
     }
     if s.img.width == 0 { fail Invalid { why: "start with canvas WIDTH HEIGHT COLOR" } }
@@ -25,6 +26,8 @@ fn instruction(mut s: Studio, args: Vec<str>, line: u64) fails { Invalid } {
     } else if op == "end" {
         arity(args,0)?
         finish_group(mut s)?
+    } else if op == "place" || op == "warp" {
+        place(mut s,args)?
     } else if op == "stamp" || op == "matte" || op == "clear" || op == "snapshot" || op == "forget" {
         image_command(mut s,args)?
     } else if op == "fill" {
@@ -64,7 +67,16 @@ fn tokens(line: str) -> Vec<str> {
 }
 
 pub fn render(source: str) -> Image fails { Invalid } {
+    render_with(source,[])?
+}
+
+pub fn render_with(source: str, assets: Vec<Asset>) -> Image fails { Invalid } {
     let s = Studio {}
+    for asset in assets { register(mut s,asset.name,asset.image)? }
+    draw_scene(mut s,source)?
+}
+
+fn draw_scene(mut s: Studio, source: str) -> Image fails { Invalid } {
     let n: u64 = 0
     for line in source.split("\n") {
         n += 1
