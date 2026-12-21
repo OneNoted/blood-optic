@@ -18,3 +18,19 @@ test "bilinear resize averages two axes without intermediate rounding" {
     assert read_pixel(a,0,0) == color("404040")?
     assert read_pixel(b,0,0) == color("898989")?
 }
+
+test "fractional area weights work in either pass order" {
+    let source = render("canvas 3 2 000000\nfill ffffff\nrect 1 0 1 1")?
+    let a = resize(source,2,2,"area",false)?
+    assert read_pixel(a,0,0) == color("555555")?
+    assert read_pixel(a,1,1) == color("000000")?
+    let b = resize(source,6,1,"area",false)?
+    assert read_pixel(b,2,0) == color("808080")?
+    assert read_pixel(b,4,0) == color("000000")?
+}
+
+test "area reduction preserves narrow isolated details" {
+    let source = render("canvas 10 5 00000000\nfill ffffff\nrect 9 0 1 5")?
+    let a = resize(source,1,1,"area",true)?
+    assert read_pixel(a,0,0) == color("ffffff1a")?
+}
