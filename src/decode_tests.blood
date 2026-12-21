@@ -1,0 +1,25 @@
+namespace optic
+
+test "zlib verifies both size and checksum" {
+    let bytes = stored(std.text.to_bytes("abc"))
+    assert inflate(bytes,3)?[1] == 98
+    assert (inflate(bytes,4) ?? []).len() == 0
+    bytes[bytes.len()-1] = 0
+    assert (inflate(bytes,3) ?? []).len() == 0
+}
+
+fn readable(data: Vec<u8>) -> bool {
+    let image = decode(data) ?? return false
+    true
+}
+
+test "png round trip covers alpha and damaged chunks" {
+    let c = color("0901FF24")?
+    let data = png(solid(7,3,c)?)?
+    assert read_pixel(decode(data)?,6,2) == c
+    for i in 0..data.len() {
+        assert !readable(data.slice(0,i))
+    }
+    data[48] = data[48] ^ 1
+    assert !readable(data)
+}
