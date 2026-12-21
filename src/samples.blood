@@ -1,0 +1,81 @@
+namespace optic
+
+fn channel_count(kind: u8, depth: u64) -> u64 fails { Invalid } {
+    if depth == 8 || depth == 16 {
+        if kind == 0 { return 1 }
+        if kind == 2 { return 3 }
+        if kind == 4 { return 2 }
+        if kind == 6 { return 4 }
+    }
+    if (kind == 0 || kind == 3) && (depth == 1 || depth == 2 || depth == 4 || depth == 8) { return 1 }
+    fail Invalid { why: "invalid PNG sample format" }
+}
+
+fn pair(data: Vec<u8>, i: u64) -> u64 {
+    data[i].to_u64() * 256 + data[i+1].to_u64()
+}
+
+fn palette_chunk(mut p: Png, tag: str, data: Vec<u8>) fails { Invalid } {
+    let n = data.len()
+    if tag == "PLTE" {
+        if p.palette.len() != 0 || p.alpha.len() != 0 || p.kind == 0 || p.kind == 4 || n == 0 || n > 768 || n % 3 != 0 {
+            fail Invalid { why: "invalid PNG palette" }
+        }
+        if p.kind == 3 && n/3 > (1u64 << p.depth) { fail Invalid { why: "palette exceeds index depth" } }
+        p.palette = data.clone()
+        return
+    }
+    if p.alpha.len() != 0 || n == 0 { fail Invalid { why: "invalid tRNS" } }
+    if p.kind == 3 {
+        if n > p.palette.len()/3 { fail Invalid { why: "too many alpha entries" } }
+    } else {
+        if (p.kind != 0 && p.kind != 2) || n != p.channels * 2 { fail Invalid { why: "invalid transparency key" } }
+        for i in 0..p.channels {
+            if pair(data,i*2) >= (1u64 << p.depth) { fail Invalid { why: "transparency key out of range" } }
+        }
+    }
+    p.alpha = data.clone()
+}
+
+fn sample(data: Vec<u8>, start: u64, index: u64, depth: u64) -> u64 {
+    if depth == 16 { return pair(data,start+index*2) }
+    if depth == 8 { return data[start+index].to_u64() }
+    let bit = index * depth
+    let shift = 8 - depth - bit % 8
+    (data[start+bit/8].to_u64() >> shift) & ((1u64 << depth)-1)
+}
+
+fn scale(v: u64, depth: u64) -> u8 {
+    if depth == 16 { return ((v + 128)/257).to_u8() }
+    (v * 255 / ((1u64 << depth)-1)).to_u8()
+}
+
+fn expand(p: Png, data: Vec<u8>, stride: u64) -> Image fails { Invalid } {
+    let out = Image { width: p.width, height: p.height }
+    for y in 0..p.height {
+        for x in 0..p.width {
+            let at = x * p.channels
+            let first = sample(data,y*stride,at,p.depth)
+            if p.kind == 3 {
+                if first >= p.palette.len()/3 { fail Invalid { why: "palette index out of bounds" } }
+                for k in 0..3 { out.pixels.push(p.palette[first*3+k]) }
+                out.pixels.push(if first < p.alpha.len() { p.alpha[first] } else { 255u8 })
+                continue
+            }
+            let transparent = p.alpha.len() > 0
+            let gray = p.kind == 0 || p.kind == 4
+            for k in 0..3 {
+                let index = if gray { 0u64 } else { k }
+                let v = if index == 0 { first } else { sample(data,y*stride,at+index,p.depth) }
+                if transparent && v != pair(p.alpha,index*2) { transparent = false }
+                out.pixels.push(scale(v,p.depth))
+            }
+            if p.kind == 4 || p.kind == 6 {
+                out.pixels.push(scale(sample(data,y*stride,at+p.channels-1,p.depth),p.depth))
+            } else {
+                out.pixels.push(if transparent { 0u8 } else { 255u8 })
+            }
+        }
+    }
+    out
+}

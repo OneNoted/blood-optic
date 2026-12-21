@@ -32,3 +32,19 @@ test "reverse sub, up, average and Paeth filters across rows" {
     assert predictor(4,4,4,4) == 4
     assert (unfilter([5,1],1,1) ?? []).len() == 0
 }
+
+test "packed palette uses high bits first and honors partial alpha" {
+    let p = Png { width: 3, height: 1, kind: 3, depth: 2 }
+    palette_chunk(mut p,"PLTE",[10,20,30,40,50,60])?
+    palette_chunk(mut p,"tRNS",[0])?
+    let img = expand(p,[17],1)?
+    assert read_pixel(img,0,0).a == 0
+    assert read_pixel(img,1,0) == color("28323c")?
+}
+
+test "gray transparency compares unscaled samples" {
+    let p = Png { width: 2, height: 1, kind: 0, depth: 16, alpha: [0,1] }
+    let img = expand(p,[0,1,0,2],4)?
+    assert read_pixel(img,0,0).a == 0 && read_pixel(img,1,0).a == 255
+    assert scale(32768,16) == 128
+}

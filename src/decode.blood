@@ -19,6 +19,11 @@ fn inflate(data: Vec<u8>, expected: u64) -> Vec<u8> fails { Invalid } {
 }
 
 struct Png {
+    kind: u8 = 0
+    depth: u64 = 8
+    channels: u64 = 1
+    palette: Vec<u8> = []
+    alpha: Vec<u8> = []
     width: u64 = 0
     height: u64 = 0
     compressed: Vec<u8> = []
@@ -54,17 +59,24 @@ fn parse_png(bytes: Vec<u8>) -> Png fails { Invalid } {
             p.width = word(bytes,start)
             p.height = word(bytes,start+4)
             dimensions(p.width,p.height)?
-            if bytes[start+8] != 8 || bytes[start+9] != 6 || bytes[start+10] != 0 || bytes[start+11] != 0 || bytes[start+12] != 0 {
-                fail Invalid { why: "expected noninterlaced RGBA8 PNG" }
+            p.depth = bytes[start+8].to_u64()
+            p.kind = bytes[start+9]
+            p.channels = channel_count(p.kind,p.depth)?
+            if bytes[start+10] != 0 || bytes[start+11] != 0 || bytes[start+12] != 0 {
+                fail Invalid { why: "unsupported PNG compression, filter or interlace method" }
             }
+        } else if tag == "PLTE" || tag == "tRNS" {
+            if started { fail Invalid { why: "late $tag" } }
+            palette_chunk(mut p,tag,bytes.slice(start,end))?
         } else if tag == "IDAT" {
             if ended { fail Invalid { why: "nonconsecutive IDAT" } }
+            if p.kind == 3 && p.palette.len() == 0 { fail Invalid { why: "missing palette" } }
             started = true
             p.compressed.push_bytes(bytes.slice(start,end))
         } else if tag == "IEND" {
             if !started || n != 0 || end+4 != bytes.len() { fail Invalid { why: "invalid PNG ending" } }
             return p
-        } else if tag != "PLTE" && (bytes[i+4] & 32) == 0 {
+        } else if (bytes[i+4] & 32) == 0 {
             fail Invalid { why: "unknown critical chunk $tag" }
         }
         i = end + 4
@@ -74,7 +86,10 @@ fn parse_png(bytes: Vec<u8>) -> Png fails { Invalid } {
 
 pub fn decode(bytes: Vec<u8>) -> Image fails { Invalid } {
     let p = parse_png(bytes)?
-    let stride = p.width * 4
+    let bits = p.depth * p.channels
+    let stride = (p.width * bits + 7) / 8
     let raw = inflate(p.compressed,(stride+1)*p.height)?
-    Image { width: p.width, height: p.height, pixels: unfilter(raw,stride,4)? }
+    let pixels = unfilter(raw,stride,(bits+7)/8)?
+    if p.kind == 6 && p.depth == 8 { return Image { width: p.width, height: p.height, pixels: move pixels } }
+    expand(p,pixels,stride)?
 }
