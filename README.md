@@ -54,3 +54,7 @@ Render the [framed print](examples/print.optic) with `mise run run -- render exa
 ![Relay](docs/relay.png)
 
 Try `mise run run -- render examples/relay.optic relay.png`. The [texture guide](docs/releases/v0.6.0.md) covers tileable noise, grain, two-ink screens, tone curves and perceptual grading. Run `mise run grade` for randomized checks.
+
+## Animation
+
+Render [Orbit](examples/orbit.optic) with `mise run run -- animate examples/orbit.optic orbit.png`. The [timeline guide](docs/releases/v0.8.0.md) covers keyframes, palette changes and sprite sheets. Run `mise run animation` to validate animated PNG replay.

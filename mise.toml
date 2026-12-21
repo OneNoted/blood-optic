@@ -45,3 +45,6 @@ run = "node tools/wasm_check.mjs"
 [tasks.browser]
 depends = ["studio"]
 run = "python tools/browser_check.py"
+
+[tasks.animation]
+run = "python tools/animation_oracle.py"

@@ -1,0 +1,40 @@
+timeline 24 48 0
+track x linear 0:103,3:100,6:92,9:79,12:64,15:49,18:36,21:28,24:25,27:28,30:36,33:49,36:64,39:79,42:92,45:100,48:103
+track y linear 0:40,3:46,6:51,9:55,12:56,15:55,18:51,21:46,24:40,27:34,30:29,33:25,36:24,39:25,42:29,45:34,48:40
+track size smooth 0:4,12:5.5,24:4,36:3,48:4
+track front hold 0:1,24:0
+track back hold 0:0,24:1
+track pulse smooth 0:0.2,12:0.8,24:0.2,36:0.8,48:0.2
+palette moon smooth srgb 0:FFF4B1,12:FFFCCF,24:FFC378,36:FF9171,48:FFF4B1
+canvas 128 80 19203A
+space srgb
+fill F9EBCE
+circle 18 18 0.9
+circle 30 63 0.7
+circle 91 15 0.5
+circle 111 51 0.8
+circle 82 72 0.6
+circle 48 12 0.4
+circle 15 49 0.4
+circle 98 57 0.5
+opacity @pulse
+line 114 16 114 22 1
+line 111 19 117 19 1
+line 44 66 44 70 0.7
+line 42 68 46 68 0.7
+opacity 1
+fill 767797
+path M 25 40 C 25 18.5 103 18.5 103 40 C 103 61.5 25 61.5 25 40
+fill 19203A
+path M 26 40 C 26 19.8 102 19.8 102 40 C 102 60.2 26 60.2 26 40
+opacity @back
+fill @moon
+circle @x @y @size
+opacity 1
+radial 55 31 30 0:FFF2AC,0.4:FFAF62,0.77:E35552,1:872A58
+circle 64 40 21
+fill FFCEA7
+path M 42 53 C 53 56.6 75 56.6 86 53 C 75 57.8 53 57.8 42 53
+opacity @front
+fill @moon
+circle @x @y @size
