@@ -45,9 +45,7 @@ fn stored(data: Vec<u8>) -> Vec<u8> {
     out
 }
 
-pub fn png(img: Image) -> Vec<u8> fails { Invalid } {
-    validate(img)?
-    let stride = img.width * 4
+fn png_header(img: Image) -> Vec<u8> {
     let out: Vec<u8> = [137,80,78,71,13,10,26,10]
     let header: Vec<u8> = []
     big32(mut header, img.width)
@@ -55,12 +53,23 @@ pub fn png(img: Image) -> Vec<u8> fails { Invalid } {
     let format: Vec<u8> = [8,6,0,0,0]
     header.push_bytes(format)
     chunk(mut out, "IHDR", header)
+    out
+}
+
+fn png_data(img: Image) -> Vec<u8> {
+    let stride = img.width*4
     let raw: Vec<u8> = []
     for y in 0..img.height {
         raw.push(0)
         raw.push_bytes(img.pixels.slice(y * stride, (y + 1) * stride))
     }
-    chunk(mut out, "IDAT", stored(raw))
+    stored(raw)
+}
+
+pub fn png(img: Image) -> Vec<u8> fails { Invalid } {
+    validate(img)?
+    let out = png_header(img)
+    chunk(mut out, "IDAT", png_data(img))
     chunk(mut out, "IEND", [])
     out
 }

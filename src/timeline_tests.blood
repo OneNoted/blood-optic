@@ -34,3 +34,21 @@ test "palette tracks choose their own working spaces" {
     assert color_at(t.tracks[0],1) == "bcbcbcff"
     assert color_at(t.tracks[1],1) == "808080ff"
 }
+
+test "first animated frame decodes as a still PNG" {
+    let source = "timeline 17 4 5\npalette p linear srgb 0:abcdef,4:000000\ncanvas 3 2 @p"
+    let bytes = animate(source,[])?
+    assert word(bytes,41) == 4 && word(bytes,45) == 5
+    assert word(bytes,61) == 0 && word(bytes,65) == 3 && word(bytes,69) == 2
+    assert bytes[84] == 17
+    let img = decode(bytes)?
+    assert read_pixel(img,1,1) == color("abcdef")?
+}
+
+test "animation budgets account for every frame" {
+    let message = try {
+        let _ = animate("timeline 24 1000 0\ncanvas 150 140 000000",[])?
+        ""
+    } catch { Invalid { why } => why }
+    assert message == "animation exceeds 16777216 total frame pixels"
+}

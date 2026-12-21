@@ -1,0 +1,54 @@
+namespace optic
+
+fn animation_header(img: Image, t: Timeline) -> Vec<u8> fails { Invalid } {
+    if img.width*img.height*t.frames > 16777216 {
+        fail Invalid { why: "animation exceeds 16777216 total frame pixels" }
+    }
+    let out = png_header(img)
+    let control: Vec<u8> = []
+    big32(mut control,t.frames)
+    big32(mut control,t.plays)
+    chunk(mut out,"acTL",control)
+    out
+}
+
+fn add_frame(mut out: Vec<u8>, img: Image, index: u64, fps: u64) {
+    let control: Vec<u8> = []
+    let sequence: u64 = if index == 0 { 0 } else { index*2-1 }
+    big32(mut control,sequence)
+    big32(mut control,img.width)
+    big32(mut control,img.height)
+    big32(mut control,0)
+    big32(mut control,0)
+    control.push(0)
+    control.push(1)
+    control.push(0)
+    control.push(fps.to_u8())
+    control.push(0)
+    control.push(0)
+    chunk(mut out,"fcTL",control)
+    if index == 0 {
+        chunk(mut out,"IDAT",png_data(img))
+    } else {
+        let data: Vec<u8> = []
+        big32(mut data,sequence+1)
+        data.push_bytes(png_data(img))
+        chunk(mut out,"fdAT",data)
+    }
+}
+
+pub fn animate(source: str, assets: Vec<Asset>) -> Vec<u8> fails { Invalid } {
+    let timeline = parse_timeline(source)?
+    let first = frame_at(timeline,0,assets)?
+    let out = animation_header(first,timeline)?
+    add_frame(mut out,first,0,timeline.fps)
+    for i in 1..timeline.frames {
+        let img = frame_at(timeline,i,assets)?
+        if img.width != first.width || img.height != first.height {
+            fail Invalid { why: "frame $i changed canvas size" }
+        }
+        add_frame(mut out,img,i,timeline.fps)
+    }
+    chunk(mut out,"IEND",[])
+    out
+}
