@@ -16,3 +16,16 @@ test "blur boundaries distinguish a transparent surround from clamped edges" {
     assert read_pixel(a,0,0) == color("7234ef29")?
     assert read_pixel(b,0,0) == color("7234ef")?
 }
+
+test "hard shadows inherit source alpha and stay behind artwork" {
+    let img = render("canvas 4 1 00000000\nfill 00ffff80\nrect 1 0 1 1\nshadow -1 0 0 ff000080")?
+    assert read_pixel(img,0,0) == color("ff000040")?
+    assert read_pixel(img,1,0) == color("00ffff80")?
+    assert read_pixel(img,2,0) == clear()
+}
+
+test "shadow blur reaches inside from a translated edge" {
+    let img = render("canvas 3 1 00000000\nfill 00ffff\nrect 0 0 1 1\nshadow 3 0 1 ff0000")?
+    assert read_pixel(img,2,0) == color("ff000019")?
+    assert read_pixel(img,0,0) == color("00ffff")?
+}

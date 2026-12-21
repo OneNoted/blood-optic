@@ -1,0 +1,45 @@
+namespace optic
+
+fn shadow_row(mut strip: Vec<f64>, img: Image, y: u64, dx: i64, kernel: Vec<f64>) {
+    let radius = (kernel.len()/2).to_i64()
+    for x in 0..img.width {
+        let start = x.to_i64()-dx-radius
+        let a = 0.0
+        for i in 0..kernel.len() {
+            let at = start+i.to_i64()
+            if at >= 0 && at < img.width.to_i64() {
+                let index = (y*img.width+at.to_u64())*4
+                a += unit(img.pixels[index+3])*kernel[i]
+            }
+        }
+        strip.push(a)
+    }
+}
+
+pub fn shadow(mut img: Image, dx: i64, dy: i64, sigma: f64, ink: Color, linear: bool) fails { Invalid } {
+    validate(img)?
+    let kernel = if sigma == 0.0 { [1.0] } else { gaussian(sigma)? }
+    let radius = (kernel.len()/2).to_i64()
+    let xlimit = img.width.to_i64()+radius
+    let ylimit = img.height.to_i64()+radius
+    if dx >= xlimit || dx <= -xlimit || dy >= ylimit || dy <= -ylimit || ink.a == 0 { return }
+    let strip: Vec<f64> = []
+    for y in 0..img.height { shadow_row(mut strip,img,y,dx,kernel) }
+    for y in 0..img.height {
+        let start = y.to_i64()-dy-radius
+        for x in 0..img.width {
+            let p = read_pixel(img,x,y)
+            if p.a == 255 { continue }
+            let a = 0.0
+            for i in 0..kernel.len() {
+                let at = start+i.to_i64()
+                if at >= 0 && at < img.height.to_i64() {
+                    a += strip[at.to_u64()*img.width+x]*kernel[i]
+                }
+            }
+            let back = ink
+            back.a = byte(unit(ink.a)*a)
+            if back.a > 0 { write_pixel(mut img,x,y,over(back,p,1.0,linear)) }
+        }
+    }
+}
