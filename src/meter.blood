@@ -1,0 +1,39 @@
+namespace optic
+
+@export("histogram")
+fn histogram(src: [u8], mut bins: [u32]) -> bool {
+    if src.len == 0 || src.len%4 != 0 || src.len > 67108864 || bins.len != 1024 { return false }
+    for i in 0..1024 { bins[i] = 0 }
+    for i in 0..(src.len/4) {
+        let c = rgba(src,4*i)
+        if c.a == 0 { continue }
+        let r = c.r.to_u64()
+        let g = c.g.to_u64()+256
+        let b = c.b.to_u64()+512
+        let l = encode_channel(luminance(c),true).to_u64()+768
+        let weight = c.a.to_u32()
+        bins[r] += weight
+        bins[g] += weight
+        bins[b] += weight
+        bins[l] += weight
+    }
+    true
+}
+
+@export("meter")
+fn meter(bins: [u32]) -> f64 {
+    if bins.len != 1024 { return 0.0 }
+    let mass: u64 = 0
+    for i in 768..1024 { mass += bins[i].to_u64() }
+    if mass == 0 { return 0.0 }
+    let cumulative: u64 = 0
+    for i in 0..256 {
+        cumulative += bins[i+768].to_u64()
+        if 2*cumulative >= mass {
+            let gray = decode_channel(i.to_u8(),true)
+            if gray == 0.0 { return 0.0 }
+            return maximum(-3.0,minimum(3.0,(0.18/gray).log2()))
+        }
+    }
+    0.0
+}

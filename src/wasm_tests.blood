@@ -46,3 +46,14 @@ test "range selection excludes invisible samples and feathers shadows" {
     assert show_mask(mask,mut src,1.0)
     assert src[0] == 0 && src[9] == 73 && src[15] == 0
 }
+
+test "meter weights pixels by alpha and targets 18 percent light" {
+    let src: [u8; 12] = [255,255,255,255,0,0,0,128,255,0,0,0]
+    let bins: [u32; 1024] = [0;1024]
+    assert histogram(src,mut bins)
+    assert bins[255] == 255 && bins[256] == 128 && bins[1023] == 255
+    assert (meter(bins)+2.473931).abs() < 0.00001
+    let blank: [u8; 4] = [1,2,3,0]
+    assert histogram(blank,mut bins)
+    assert bins[255] == 0 && meter(bins) == 0.0
+}
