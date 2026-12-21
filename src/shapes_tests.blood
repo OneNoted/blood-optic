@@ -1,0 +1,17 @@
+namespace optic
+
+test "discs have mirror symmetric partial edge samples" {
+    let img = render("canvas 6 6 00000000\ncircle 3 3 2.4")?
+    assert read_pixel(img,0,2).a > 0 && read_pixel(img,0,2).a < 255
+    for i in 0..6 { assert read_pixel(img,i,2) == read_pixel(img,5-i,3) }
+}
+
+test "rings and reversed lines clip correctly" {
+    let img = render("canvas 8 8 00000000\nring 4 4 3 1\nline 9 0.5 -2 0.5 1")?
+    assert read_pixel(img,4,4).a == 0
+    assert read_pixel(img,0,0).a == 255
+    assert read_pixel(img,7,0).a == 255
+    let rect = render("canvas 8 4 00000000\nroundrect 0 0 8 4 20")?
+    assert read_pixel(rect,0,0).a < 255
+    assert read_pixel(rect,3,1).a == 255
+}

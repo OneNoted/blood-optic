@@ -31,6 +31,8 @@ fn instruction(mut s: Studio, args: Vec<str>) fails { Invalid } {
     } else if op == "space" {
         arity(args,1)?
         s.paint.layer.linear = blend_space(args[1])?
+    } else if op == "circle" || op == "line" || op == "ring" || op == "roundrect" {
+        draw_shape(mut s.img,s.paint,shape(args)?)
     } else if op == "rect" {
         arity(args,4)?
         rectangle(mut s.img,s.paint,number(args[1])?,number(args[2])?,number(args[3])?,number(args[4])?)?
