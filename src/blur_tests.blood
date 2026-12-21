@@ -29,3 +29,21 @@ test "shadow blur reaches inside from a translated edge" {
     assert read_pixel(img,2,0) == color("ff000019")?
     assert read_pixel(img,0,0) == color("00ffff")?
 }
+
+test "grow, tint and stamp create a border around transparent content" {
+    let img = render("canvas 5 5 00000000\nfill 22cc99\nrect 2 2 1 1\nsnapshot icon\ngrow 1\ntint ff000080\nstamp icon 0 0")?
+    assert read_pixel(img,2,2) == color("22cc99")?
+    assert read_pixel(img,1,1) == color("ff000080")?
+    assert read_pixel(img,0,2).a == 0
+}
+
+test "erosion includes exterior zero alpha" {
+    let img = render("canvas 5 4 333333\nshrink 1")?
+    assert read_pixel(img,0,2).a == 0
+    assert read_pixel(img,3,2).a == 255
+    assert read_pixel(img,2,3).a == 0
+    morphology(mut img,10,true)?
+    assert read_pixel(img,0,0).a == 255
+    morphology(mut img,10,false)?
+    assert read_pixel(img,0,0).a == 0
+}

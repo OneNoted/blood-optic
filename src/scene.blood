@@ -26,6 +26,12 @@ fn instruction(mut s: Studio, args: Vec<str>, line: u64) fails { Invalid } {
     } else if op == "end" {
         arity(args,0)?
         finish_group(mut s)?
+    } else if op == "grow" || op == "shrink" {
+        arity(args,1)?
+        morphology(mut s.img,size(args[1])?,op == "grow")?
+    } else if op == "tint" {
+        arity(args,1)?
+        tint(mut s.img,color(args[1])?)?
     } else if op == "shadow" {
         arity(args,4)?
         shadow(mut s.img,offset(args[1])?,offset(args[2])?,number(args[3])?,color(args[4])?,s.paint.layer.linear)?

@@ -1,0 +1,59 @@
+namespace optic
+
+fn extrema(values: Vec<u8>, radius: u64, grow: bool) -> Vec<u8> {
+    let queue: Vec<u64> = []
+    let output: Vec<u8> = []
+    let first: u64 = 0
+    let end: u64 = 0
+    let next: u64 = 0
+    for i in 0..values.len() {
+        while first < end && queue[first]+radius < i { first += 1 }
+        while next < values.len() && next <= i+radius {
+            let v = values[next]
+            while end > first {
+                let last = values[queue[end-1]]
+                if (grow && last > v) || (!grow && last < v) { break }
+                end -= 1
+            }
+            if end == queue.len() { queue.push(next) }
+            else { queue[end] = next }
+            end += 1
+            next += 1
+        }
+        if !grow && (i < radius || i+radius >= values.len()) { output.push(0) }
+        else { output.push(values[queue[first]]) }
+    }
+    output
+}
+
+fn morph_axis(mut img: Image, radius: u64, grow: bool, horizontal: bool) {
+    let rows = if horizontal { img.height } else { img.width }
+    let columns = if horizontal { img.width } else { img.height }
+    let stride: u64 = if horizontal { 4 } else { img.width*4 }
+    for i in 0..rows {
+        let start = (if horizontal { i*img.width } else { i })*4+3
+        let line: Vec<u8> = []
+        for j in 0..columns { line.push(img.pixels[start+j*stride]) }
+        let filtered = extrema(line,radius,grow)
+        for j in 0..columns { img.pixels[start+j*stride] = filtered[j] }
+    }
+}
+
+pub fn morphology(mut img: Image, radius: u64, grow: bool) fails { Invalid } {
+    validate(img)?
+    if radius > 16384 { fail Invalid { why: "matte radius must be at most 16384" } }
+    if radius == 0 { return }
+    morph_axis(mut img,radius,grow,true)
+    morph_axis(mut img,radius,grow,false)
+}
+
+pub fn tint(mut img: Image, ink: Color) fails { Invalid } {
+    validate(img)?
+    for y in 0..img.height {
+        for x in 0..img.width {
+            let p = ink
+            p.a = byte(unit(ink.a)*unit(read_pixel(img,x,y).a))
+            write_pixel(mut img,x,y,p)
+        }
+    }
+}
