@@ -1,0 +1,48 @@
+namespace optic
+
+fn unit(v: u8) -> f64 {
+    v.to_f64() / 255.0
+}
+
+fn byte(v: f64) -> u8 {
+    if v <= 0.0 { return 0 }
+    if v >= 1.0 { return 255 }
+    (v*255.0 + 0.5).to_u8()
+}
+
+fn decode_channel(c: u8, linear: bool) -> f64 {
+    let v = unit(c)
+    if !linear { return v }
+    if v <= 0.04045 { return v / 12.92 }
+    ((v+0.055)/1.055).pow(2.4)
+}
+
+fn encode_channel(v: f64, linear: bool) -> u8 {
+    if !linear { return byte(v) }
+    if v <= 0.0031308 { return byte(v*12.92) }
+    byte(1.055*v.pow(1.0/2.4) - 0.055)
+}
+
+fn mix_channel(a: u8, b: u8, t: f64, linear: bool) -> u8 {
+    if a == b { return a }
+    let from = decode_channel(a,linear)
+    let to = decode_channel(b,linear)
+    encode_channel(from+(to-from)*t,linear)
+}
+
+fn interpolate(a: Color, b: Color, t: f64, alpha: f64, linear: bool) -> Color {
+    Color {
+        r: mix_channel(a.r,b.r,t,linear)
+        g: mix_channel(a.g,b.g,t,linear)
+        b: mix_channel(a.b,b.b,t,linear)
+        a: byte(alpha)
+    }
+}
+
+pub fn over(dst: Color, src: Color, opacity: f64, linear: bool) -> Color {
+    if src.a == 0 || opacity <= 0.0 { return dst }
+    let coverage = unit(src.a) * (if opacity >= 1.0 { 1.0 } else { opacity })
+    if coverage >= 1.0 { return src }
+    let alpha = coverage + unit(dst.a)*(1.0-coverage)
+    interpolate(dst,src,coverage/alpha,alpha,linear)
+}
