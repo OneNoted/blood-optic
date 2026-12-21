@@ -1,6 +1,7 @@
 namespace optic
 
 struct Studio {
+    stack: Vec<Group> = []
     img: Image = Image { width: 0, height: 0 }
     paint: Paint = Paint {}
 }
@@ -9,7 +10,7 @@ fn arity(args: Vec<str>, count: u64) fails { Invalid } {
     if args.len() != count+1 { fail Invalid { why: "${args[0]} expects $count arguments" } }
 }
 
-fn instruction(mut s: Studio, args: Vec<str>) fails { Invalid } {
+fn instruction(mut s: Studio, args: Vec<str>, line: u64) fails { Invalid } {
     let op = args[0]
     if op == "canvas" {
         arity(args,3)?
@@ -18,7 +19,12 @@ fn instruction(mut s: Studio, args: Vec<str>) fails { Invalid } {
         return
     }
     if s.img.width == 0 { fail Invalid { why: "start with canvas WIDTH HEIGHT COLOR" } }
-    if op == "fill" {
+    if op == "begin" {
+        begin(mut s,args,line)?
+    } else if op == "end" {
+        arity(args,0)?
+        finish_group(mut s)?
+    } else if op == "fill" {
         arity(args,1)?
         s.paint.ink = color(args[1])?
         s.paint.brush = Brush {}
@@ -61,10 +67,14 @@ pub fn render(source: str) -> Image fails { Invalid } {
         n += 1
         let args = tokens(line)
         if args.len() == 0 { continue }
-        try { instruction(mut s,args)? } catch {
+        try { instruction(mut s,args,n)? } catch {
             Invalid { why } => fail Invalid { why: "line $n: $why" },
         }
     }
     if s.img.width == 0 { fail Invalid { why: "missing canvas" } }
+    if s.stack.len() > 0 {
+        let at = s.stack[s.stack.len()-1].line
+        fail Invalid { why: "line $at: begin without end" }
+    }
     move s.img
 }

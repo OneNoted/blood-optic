@@ -1,0 +1,28 @@
+namespace optic
+
+struct Group {
+    base: Image
+    previous: Paint
+    layer: Layer
+    line: u64
+}
+
+fn begin(mut s: Studio, args: Vec<str>, line: u64) fails { Invalid } {
+    arity(args,2)?
+    check_mode(args[1])?
+    let layer = Layer { opacity: opacity(args[2])?, mode: args[1].clone(), linear: s.paint.layer.linear }
+    if s.stack.len() >= 32 || (s.stack.len()+2)*s.img.width*s.img.height > 33554432 {
+        fail Invalid { why: "too many nested layers or pixels" }
+    }
+    let blank = solid(s.img.width,s.img.height,clear())?
+    s.stack.push(Group { base: move s.img, previous: s.paint.clone(), layer: layer, line: line })
+    s.img = move blank
+    s.paint.layer = Layer { linear: s.paint.layer.linear }
+}
+
+fn finish_group(mut s: Studio) fails { Invalid } {
+    let group = s.stack.pop() ?? fail Invalid { why: "end without begin" }
+    composite(mut group.base,s.img,group.layer)?
+    s.img = move group.base
+    s.paint = move group.previous
+}

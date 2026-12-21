@@ -1,0 +1,21 @@
+namespace optic
+
+test "isolated group applies opacity only once and restores paint" {
+    let img = render("canvas 3 1 00000000\nfill ff0000\nopacity 0.25\nbegin normal 0.5\nfill 0000ff\nrect 0 0 2 1\nrect 1 0 1 1\nend\nrect 2 0 1 1")?
+    assert read_pixel(img,0,0) == color("0000ff80")?
+    assert read_pixel(img,1,0) == color("0000ff80")?
+    assert read_pixel(img,2,0) == color("ff000040")?
+}
+
+test "nested groups restore the surrounding layer" {
+    let img = render("canvas 1 1 ffff00\nbegin multiply 1\nbegin normal 1\nfill 00ffff\ncircle 0 0 2\nend\nend")?
+    assert read_pixel(img,0,0) == color("00ff00")?
+}
+
+test "unterminated layer reports its original line" {
+    let message = try {
+        let _ = render("canvas 1 1 000000\nbegin normal 1\nfill aa0000")?
+        ""
+    } catch { Invalid { why } => why }
+    assert message == "line 2: begin without end"
+}
