@@ -21,9 +21,12 @@ fn area_kernel(src: u64, dst: u64, i: u64) -> Kernel {
     k
 }
 
-fn kernel_table(src: u64, dst: u64) -> Vec<Kernel> {
+fn kernel_table(src: u64, dst: u64, method: str) -> Vec<Kernel> {
     let table: Vec<Kernel> = []
-    for i in 0..dst { table.push(area_kernel(src,dst,i)) }
+    for i in 0..dst {
+        if method == "area" { table.push(area_kernel(src,dst,i)) }
+        else { table.push(reconstruction(src,dst,i,method)) }
+    }
     table
 }
 
@@ -35,11 +38,11 @@ fn accumulate_sum(mut result: Sum, part: Sum, w: f64) {
     result.total += part.total*w
 }
 
-fn separable(src: Image, w: u64, h: u64, linear: bool) -> Image fails { Invalid } {
+fn separable(src: Image, w: u64, h: u64, method: str, linear: bool) -> Image fails { Invalid } {
     let out = solid(w,h,clear())?
     let columns = w*src.height <= h*src.width
-    let first = if columns { kernel_table(src.width,w) } else { kernel_table(src.height,h) }
-    let second = if columns { kernel_table(src.height,h) } else { kernel_table(src.width,w) }
+    let first = if columns { kernel_table(src.width,w,method) } else { kernel_table(src.height,h,method) }
+    let second = if columns { kernel_table(src.height,h,method) } else { kernel_table(src.width,w,method) }
     let length = if columns { src.height } else { src.width }
     for i in 0..first.len() {
         let line: Vec<Sum> = []

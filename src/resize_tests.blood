@@ -34,3 +34,20 @@ test "area reduction preserves narrow isolated details" {
     let a = resize(source,1,1,"area",true)?
     assert read_pixel(a,0,0) == color("ffffff1a")?
 }
+
+test "reconstruction holds constant premultiplied colors across edges" {
+    let source = solid(8,3,color("0aee7798")?)?
+    for method in ["mitchell","lanczos3"] {
+        let img = resize(source,2,17,method,true)?
+        for i in 0..17 { assert read_pixel(img,1,i) == color("0aee7798")? }
+    }
+}
+
+test "Lanczos interpolates integer samples and Mitchell softens them" {
+    let source = render("canvas 5 1 000000\nfill ffffff\nrect 2 0 1 1")?
+    let a = resize(source,5,1,"lanczos3",false)?
+    let b = resize(source,5,1,"mitchell",false)?
+    assert read_pixel(a,2,0).r == 255
+    assert read_pixel(b,2,0).r == 227
+    assert read_pixel(b,1,0).r == 14
+}

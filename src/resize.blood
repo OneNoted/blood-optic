@@ -8,8 +8,10 @@ fn nearest_method(method: str) -> bool fails { Invalid } {
 
 pub fn resize(img: Image, w: u64, h: u64, method: str, linear: bool) -> Image fails { Invalid } {
     validate(img)?
-    if method == "area" { return separable(img,w,h,linear)? }
-    if method != "nearest" && method != "bilinear" { fail Invalid { why: "expected nearest, bilinear or area" } }
+    if method == "area" || method == "lanczos3" || method == "mitchell" {
+        return separable(img,w,h,method,linear)?
+    }
+    if method != "nearest" && method != "bilinear" { fail Invalid { why: "expected nearest, bilinear, area, mitchell or lanczos3" } }
     let nearest = nearest_method(method)?
     let out = solid(w,h,clear())?
     for y in 0..h {
