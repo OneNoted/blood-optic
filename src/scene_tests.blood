@@ -19,3 +19,12 @@ test "rectangles clip to the canvas" {
     assert read_pixel(img,0,0) == color("808080")?
     assert read_pixel(img,1,0) == color("000000")?
 }
+
+test "gradient brushes retain interpolation space and sample at pixel centers" {
+    let img = render("canvas 3 2 000000\nspace srgb\nlinear 0.5 0 2.5 0 0:000000,1:ffffff\nspace linear\nrect 0 0 3 2\nfill abcd00\nrect 2 1 1 1")?
+    assert read_pixel(img,1,1) == color("808080")?
+    assert read_pixel(img,2,1) == color("abcd00")?
+    let disc = render("canvas 3 3 ffffff\nradial 1.5 1.5 1 0:000000,1:ffffff\ncircle 1.5 1.5 3")?
+    assert read_pixel(disc,1,1) == color("000000")?
+    assert read_pixel(disc,0,1) == color("ffffff")?
+}

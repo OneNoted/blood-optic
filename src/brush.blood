@@ -1,0 +1,38 @@
+namespace optic
+
+struct Brush {
+    g: Gradient = Gradient { stops: [] }
+    dx: f64 = 0.0
+    dy: f64 = 0.0
+}
+
+fn brush(args: Vec<str>, linear: bool) -> Brush fails { Invalid } {
+    let radial = args[0] == "radial"
+    arity(args,if radial { 4u64 } else { 5u64 })?
+    let b = Brush {}
+    b.g = Gradient {
+        x: number(args[1])?, y: number(args[2])?, linear: linear,
+        radial: radial, stops: stops(args[args.len()-1])?
+    }
+    if radial {
+        b.g.radius = number(args[3])?
+    } else {
+        let dx = number(args[3])?-b.g.x
+        let dy = number(args[4])?-b.g.y
+        let norm = dx*dx+dy*dy
+        if norm < 0.000000000001 { fail Invalid { why: "gradient endpoints too close" } }
+        b.dx = dx/norm
+        b.dy = dy/norm
+    }
+    check_gradient(b.g)?
+    b
+}
+
+fn sample_brush(paint: Paint, x: u64, y: u64) -> Color {
+    let b = paint.brush
+    if b.g.stops.len() == 0 { return paint.ink }
+    let dx = x.to_f64()+0.5-b.g.x
+    let dy = y.to_f64()+0.5-b.g.y
+    if b.g.radial { return ramp(b.g,(dx*dx+dy*dy).sqrt()/b.g.radius) }
+    ramp(b.g,dx*b.dx+dy*b.dy)
+}

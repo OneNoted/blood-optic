@@ -1,6 +1,7 @@
 namespace optic
 
 struct Paint {
+    brush: Brush = Brush {}
     ink: Color = Color { r: 0, g: 0, b: 0 }
     layer: Layer = Layer {}
 }
@@ -9,7 +10,7 @@ fn dab(mut img: Image, paint: Paint, x: u64, y: u64, area: f64) {
     if area <= 0.0 { return }
     let layer = paint.layer.clone()
     layer.opacity = layer.opacity*area
-    let pixel = compose(read_pixel(img,x,y),paint.ink,layer)
+    let pixel = compose(read_pixel(img,x,y),sample_brush(paint,x,y),layer)
     write_pixel(mut img,x,y,pixel)
 }
 

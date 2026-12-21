@@ -21,6 +21,9 @@ fn instruction(mut s: Studio, args: Vec<str>) fails { Invalid } {
     if op == "fill" {
         arity(args,1)?
         s.paint.ink = color(args[1])?
+        s.paint.brush = Brush {}
+    } else if op == "linear" || op == "radial" {
+        s.paint.brush = brush(args,s.paint.layer.linear)?
     } else if op == "opacity" {
         arity(args,1)?
         s.paint.layer.opacity = opacity(args[1])?
