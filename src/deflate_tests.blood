@@ -18,3 +18,16 @@ test "fixed codes span all literals and repeated matches" {
     let decoded = inflate(packed,raw.len())?
     for i in 0..raw.len() { assert decoded[i] == raw[i] }
 }
+
+test "adaptive predictors detect horizontal and repeated rows" {
+    let img = solid(8,2,color("8899aaff")?)?
+    let raw = filtered_image(img)
+    assert raw[0] == 1
+    assert raw[33] == 2
+}
+
+test "packed gradients round trip after residual filtering" {
+    let img = render("canvas 21 9 00000000\nlinear 0 0 21 9 0:1760aa66,1:fffaf7\nrect 0 0 21 9")?
+    let copy = decode(pack(img)?)?
+    for i in 0..img.pixels.len() { assert copy.pixels[i] == img.pixels[i] }
+}

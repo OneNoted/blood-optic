@@ -1,0 +1,44 @@
+namespace optic
+
+fn residual(row: Vec<u8>, previous: Vec<u8>, i: u64, filter: u8) -> u8 {
+    if filter == 0 { return row[i] }
+    let a: u64 = if i < 4 { 0 } else { row[i-4].to_u64() }
+    let b: u64 = if previous.len() == 0 { 0 } else { previous[i].to_u64() }
+    let c: u64 = if previous.len() == 0 || i < 4 { 0 } else { previous[i-4].to_u64() }
+    ((row[i].to_u64()+256-predictor(filter,a,b,c)) & 255).to_u8()
+}
+
+fn filtered_row(mut raw: Vec<u8>, row: Vec<u8>, previous: Vec<u8>) {
+    let best = 128*row.len()+1
+    let choice: u8 = 0
+    for filter in 0..5 {
+        let cost: u64 = 0
+        for i in 0..row.len() {
+            let v = residual(row,previous,i,filter.to_u8()).to_u64()
+            cost += if v > 128 { 256-v } else { v }
+            if cost >= best { break }
+        }
+        if cost < best {
+            best = cost
+            choice = filter.to_u8()
+        }
+        if best == 0 { break }
+    }
+    raw.push(choice)
+    if choice == 0 { raw.push_bytes(row) }
+    else {
+        for i in 0..row.len() { raw.push(residual(row,previous,i,choice)) }
+    }
+}
+
+fn filtered_image(img: Image) -> Vec<u8> {
+    let raw: Vec<u8> = []
+    let previous: Vec<u8> = []
+    let stride = img.width*4
+    for y in 0..img.height {
+        let row = img.pixels.slice(y*stride,(y+1)*stride)
+        filtered_row(mut raw,row,previous)
+        previous = move row
+    }
+    raw
+}
