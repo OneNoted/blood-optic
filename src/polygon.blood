@@ -1,0 +1,71 @@
+namespace optic
+
+@derive(Copy)
+struct Point {
+    x: f64
+    y: f64
+}
+
+fn vertices(args: Vec<str>) -> Vec<Point> fails { Invalid } {
+    if args.len() < 7 || args.len()%2 == 0 { fail Invalid { why: "polygon needs at least three coordinate pairs" } }
+    let points: Vec<Point> = []
+    for i in 0..(args.len()/2) {
+        points.push(Point { x: number(args[1+2*i])?, y: number(args[2+2*i])? })
+    }
+    points
+}
+
+fn crossings(points: Vec<Point>, y: f64) -> Vec<f64> {
+    let xs: Vec<f64> = []
+    let prev = points[points.len()-1]
+    for next in points {
+        if (prev.y > y) != (next.y > y) {
+            let at = prev.x+(next.x-prev.x)*(y-prev.y)/(next.y-prev.y)
+            let i = xs.len()
+            xs.push(at)
+            loop {
+                if i == 0 || xs[i-1] <= at { break }
+                xs[i] = xs[i-1]
+                i -= 1
+            }
+            xs[i] = at
+        }
+        prev = next
+    }
+    xs
+}
+
+fn polygon(mut img: Image, paint: Paint, points: Vec<Point>) {
+    let top = img.height.to_f64()
+    let bottom = 0.0
+    for p in points {
+        top = minimum(top,p.y)
+        bottom = maximum(bottom,p.y)
+    }
+    let coverage: Vec<f64> = []
+    for x in 0..img.width { coverage.push(0.0) }
+    for y in boundary(top,img.height)..boundary(bottom.ceil(),img.height) {
+        let start = img.width
+        let end: u64 = 0
+        for row in 0..8 {
+            let xs = crossings(points,y.to_f64()+(row.to_f64()+0.5)/8.0)
+            for pair in 0..(xs.len()/2) {
+                let left = xs[pair*2]
+                let right = xs[pair*2+1]
+                let x0 = boundary(left,img.width)
+                let x1 = boundary(right.ceil(),img.width)
+                if x0 < start { start = x0 }
+                if x1 > end { end = x1 }
+                for x in x0..x1 {
+                    coverage[x] += extent(left,right,x)*0.125
+                }
+            }
+        }
+        if start < end {
+            for x in start..end {
+                dab(mut img,paint,x,y,minimum(1.0,coverage[x]))
+                coverage[x] = 0.0
+            }
+        }
+    }
+}
