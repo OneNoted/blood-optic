@@ -26,6 +26,8 @@ fn instruction(mut s: Studio, args: Vec<str>, line: u64) fails { Invalid } {
     } else if op == "end" {
         arity(args,0)?
         finish_group(mut s)?
+    } else if op == "noise" || op == "turbulence" {
+        texture(mut s,args)?
     } else if op == "curve" {
         arity(args,2)?
         curve(mut s.img,args[1],args[2])?

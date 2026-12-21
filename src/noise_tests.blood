@@ -1,0 +1,19 @@
+namespace optic
+
+test "noise wraps across both axes for every octave" {
+    let f = Field { seed: 4294967295, columns: 7, rows: 9, octaves: 10, turbulence: true }
+    for i in 0..11 {
+        let t = i.to_f64()/10.0
+        assert noise(f,0.0,t) == noise(f,1.0,t)
+        assert noise(f,t,0.0) == noise(f,t,1.0)
+    }
+}
+
+test "seeded noise respects opacity and ramp" {
+    let a = render("canvas 4 4 00000000\nopacity 0.5\nnoise 25 3 2 3 0:000000,1:ff0000")?
+    let b = render("canvas 4 4 00000000\nopacity 0.5\nnoise 25 3 2 3 0:000000,1:ff0000")?
+    for i in 0..a.pixels.len() { assert a.pixels[i] == b.pixels[i] }
+    assert read_pixel(a,1,1).a == 128
+    assert read_pixel(a,2,2).r != read_pixel(a,1,2).r
+    assert read_pixel(a,1,2).g == 0
+}
