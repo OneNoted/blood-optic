@@ -11,3 +11,15 @@ test "grade slice validates controls and buffer length before mutation" {
     assert v[2] == 136
     assert v[3] == 50
 }
+
+test "mask brush clips and holds opacity when segments overlap" {
+    let v: [u8; 15] = [0;15]
+    assert stroke(mut v,5,-2.0,1.5,3.5,1.5,1.0,1.0,0.5,false)
+    assert v[5] == 128 && v[8] == 128
+    assert v[0] == 64
+    assert stroke(mut v,5,3.5,1.5,0.5,1.5,1.0,1.0,0.5,false)
+    assert v[0] == 64
+    assert stroke(mut v,5,2.5,1.5,2.5,1.5,0.5,1.0,1.0,true)
+    assert v[7] == 0 && v[6] == 128
+    assert !stroke(mut v,0,0.0,0.0,0.0,0.0,2.0,1.0,1.0,false)
+}

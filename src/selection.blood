@@ -1,0 +1,61 @@
+namespace optic
+
+@derive(Copy)
+struct Stroke {
+    x: f64
+    y: f64
+    dx: f64
+    dy: f64
+    norm: f64
+    outer: f64
+    inner: f64
+    strength: f64
+}
+
+fn strength_at(s: Stroke, x: f64, y: f64) -> f64 {
+    let u = x-s.x
+    let v = y-s.y
+    if s.norm > 0.0 {
+        let t = maximum(0.0,minimum(1.0,(u*s.dx+v*s.dy)/s.norm))
+        u -= s.dx*t
+        v -= s.dy*t
+    }
+    let distance = (u*u+v*v).sqrt()
+    if distance >= s.outer { return 0.0 }
+    if distance <= s.inner { return s.strength }
+    s.strength*smooth((s.outer-distance)/(s.outer-s.inner))
+}
+
+fn raster_size(count: u64, width: u64) -> bool {
+    width > 0 && width <= 16384 && count > 0 && count <= 16777216 && count%width == 0 && count/width <= 16384
+}
+
+@export("stroke")
+fn stroke(mut coverage: [u8], width: u32, x: f64, y: f64, end_x: f64, end_y: f64, radius: f64, hardness: f64, opacity: f64, erase: bool) -> bool {
+    let w = width.to_u64()
+    if !raster_size(coverage.len,w) { return false }
+    if !(x.abs() <= 65536.0 && y.abs() <= 65536.0 && end_x.abs() <= 65536.0 && end_y.abs() <= 65536.0) { return false }
+    if !(radius >= 0.5 && radius <= 16384.0 && hardness >= 0.0 && hardness <= 1.0 && opacity >= 0.0 && opacity <= 1.0) { return false }
+    let h = coverage.len/w
+    let dx = end_x-x
+    let dy = end_y-y
+    let s = Stroke {
+        x: x, y: y, dx: dx, dy: dy, norm: dx*dx+dy*dy
+        outer: radius+0.5, inner: maximum(0.0,radius*hardness-0.5), strength: opacity
+    }
+    let left = boundary(minimum(x,end_x)-s.outer,w)
+    let top = boundary(minimum(y,end_y)-s.outer,h)
+    let right = boundary((maximum(x,end_x)+s.outer).ceil(),w)
+    let bottom = boundary((maximum(y,end_y)+s.outer).ceil(),h)
+    for j in top..bottom {
+        for i in left..right {
+            let at = j*w+i
+            let a = byte(strength_at(s,i.to_f64()+0.5,j.to_f64()+0.5))
+            if erase {
+                let v: u8 = 255-a
+                if v < coverage[at] { coverage[at] = v }
+            } else if a > coverage[at] { coverage[at] = a }
+        }
+    }
+    true
+}
