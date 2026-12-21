@@ -21,9 +21,10 @@ fn area_kernel(src: u64, dst: u64, i: u64) -> Kernel {
     k
 }
 
-fn kernel_table(src: u64, dst: u64, method: str) -> Vec<Kernel> {
+fn kernel_table(src: u64, layout: Axis, method: str) -> Vec<Kernel> {
     let table: Vec<Kernel> = []
-    for i in 0..dst {
+    let dst = layout.scaled
+    for i in layout.start..(layout.start+layout.count) {
         if method == "area" { table.push(area_kernel(src,dst,i)) }
         else { table.push(reconstruction(src,dst,i,method)) }
     }
@@ -38,9 +39,8 @@ fn accumulate_sum(mut result: Sum, part: Sum, w: f64) {
     result.total += part.total*w
 }
 
-fn separable(src: Image, w: u64, h: u64, method: str, linear: bool) -> Image fails { Invalid } {
-    let out = solid(w,h,clear())?
-    let columns = w*src.height <= h*src.width
+fn separable(mut out: Image, src: Image, w: Axis, h: Axis, method: str, linear: bool) {
+    let columns = w.count*src.height <= h.count*src.width
     let first = if columns { kernel_table(src.width,w,method) } else { kernel_table(src.height,h,method) }
     let second = if columns { kernel_table(src.height,h,method) } else { kernel_table(src.width,w,method) }
     let length = if columns { src.height } else { src.width }
@@ -58,9 +58,8 @@ fn separable(src: Image, w: u64, h: u64, method: str, linear: bool) -> Image fai
             let sum = Sum {}
             for tap in second[j].taps { accumulate_sum(mut sum,line[tap.index],tap.weight) }
             let p = resolve(sum,linear)
-            if columns { write_pixel(mut out,i,j,p) }
-            else { write_pixel(mut out,j,i,p) }
+            if columns { write_pixel(mut out,i+w.pad,j+h.pad,p) }
+            else { write_pixel(mut out,j+w.pad,i+h.pad,p) }
         }
     }
-    out
 }

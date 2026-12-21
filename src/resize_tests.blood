@@ -51,3 +51,21 @@ test "Lanczos interpolates integer samples and Mitchell softens them" {
     assert read_pixel(b,2,0).r == 227
     assert read_pixel(b,1,0).r == 14
 }
+
+test "fit centers padding and crops in destination space" {
+    let src = render("canvas 4 2 ff0000\nfill 00ff00\nrect 1 0 2 2")?
+    for method in ["nearest","area","bilinear","lanczos3"] {
+        let a = fit(src,4,4,"contain",method,true)?
+        assert read_pixel(a,1,0) == clear()
+        assert read_pixel(a,0,1) == color("ff0000")?
+        let b = fit(src,2,2,"cover",method,true)?
+        assert read_pixel(b,0,0) == color("00ff00")?
+        assert read_pixel(b,1,1) == color("00ff00")?
+    }
+}
+
+test "extreme cover takes a small window of a huge virtual canvas" {
+    let src = solid(1,256,color("987643")?)?
+    let wide = fit(src,256,1,"cover","mitchell",false)?
+    assert read_pixel(wide,255,0) == color("987643")?
+}

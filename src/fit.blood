@@ -1,0 +1,51 @@
+namespace optic
+
+@derive(Copy)
+struct Axis {
+    scaled: u64
+    start: u64
+    pad: u64
+    count: u64
+}
+
+fn axis(requested: u64, scaled: u64) -> Axis {
+    if scaled > requested {
+        return Axis { scaled: scaled, start: (scaled-requested)/2, count: requested, pad: 0 }
+    }
+    Axis { scaled: scaled, start: 0, count: scaled, pad: (requested-scaled)/2 }
+}
+
+fn scale_length(n: u64, base: u64, target: u64) -> u64 {
+    let v = (n*target+base/2)/base
+    if v == 0 { 1 } else { v }
+}
+
+pub fn fit(img: Image, w: u64, h: u64, layout: str, method: str, linear: bool) -> Image fails { Invalid } {
+    validate(img)?
+    dimensions(w,h)?
+    let width = w
+    let height = h
+    if layout == "contain" || layout == "cover" {
+        if (w*img.height <= h*img.width) == (layout == "contain") {
+            height = scale_length(img.height,img.width,w)
+        } else {
+            width = scale_length(img.width,img.height,h)
+        }
+    } else if layout != "stretch" { fail Invalid { why: "expected contain, cover or stretch" } }
+    let horizontal = axis(w,width)
+    let vertical = axis(h,height)
+    let out = solid(w,h,clear())?
+    if method == "area" || method == "lanczos3" || method == "mitchell" {
+        separable(mut out,img,horizontal,vertical,method,linear)
+    } else if method == "nearest" || method == "bilinear" {
+        for y in 0..vertical.count {
+            let v = ((y+vertical.start).to_f64()+0.5)*img.height.to_f64()/height.to_f64()
+            for x in 0..horizontal.count {
+                let u = ((x+horizontal.start).to_f64()+0.5)*img.width.to_f64()/width.to_f64()
+                let p = resample(img,u,v,method == "nearest",linear,true)
+                write_pixel(mut out,x+horizontal.pad,y+vertical.pad,p)
+            }
+        }
+    } else { fail Invalid { why: "expected nearest, bilinear, area, mitchell or lanczos3" } }
+    out
+}
