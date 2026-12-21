@@ -1,0 +1,18 @@
+namespace optic
+
+test "Gaussian impulse stays symmetric and ignores hidden colors" {
+    let img = render("canvas 9 11 ff000000\nfill 00ffff\nrect 4 5 1 1\nblur 1 clear")?
+    assert read_pixel(img,4,5) == color("00ffff29")?
+    assert read_pixel(img,4,6) == color("00ffff19")?
+    for i in 0..5 {
+        assert read_pixel(img,4,5-i) == read_pixel(img,4+i,5)
+    }
+}
+
+test "blur boundaries distinguish a transparent surround from clamped edges" {
+    let src = solid(1,1,color("7234ef")?)?
+    let a = blur(src,1.0,"clear",true)?
+    let b = blur(src,1.0,"clamp",true)?
+    assert read_pixel(a,0,0) == color("7234ef29")?
+    assert read_pixel(b,0,0) == color("7234ef")?
+}

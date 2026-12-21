@@ -1,0 +1,65 @@
+namespace optic
+
+struct BlurRow { values: Vec<Sum> = [] }
+
+fn gaussian(sigma: f64) -> Vec<f64> fails { Invalid } {
+    if !(sigma >= 0.1 && sigma <= 32.0) { fail Invalid { why: "blur sigma must be 0.1 to 32" } }
+    let radius = (sigma*3.0).ceil().to_u64()
+    let weights: Vec<f64> = []
+    let total = 0.0
+    for i in 0..(2*radius+1) {
+        let d = (i.to_f64()-radius.to_f64())/sigma
+        let w = (-0.5*d*d).exp()
+        weights.push(w)
+        total += w
+    }
+    for i in 0..weights.len() { weights[i] = weights[i]/total }
+    weights
+}
+
+fn horizontal_row(img: Image, y: u64, kernel: Vec<f64>, clamp: bool, linear: bool) -> BlurRow {
+    let radius = (kernel.len()/2).to_i64()
+    let row = BlurRow {}
+    for x in 0..img.width {
+        let sum = Sum {}
+        for i in 0..kernel.len() {
+            let at = x.to_i64()+i.to_i64()-radius
+            accumulate(mut sum,fetch(img,at,y.to_i64(),clamp),kernel[i],linear)
+        }
+        row.values.push(sum)
+    }
+    row
+}
+
+pub fn blur(img: Image, sigma: f64, edge: str, linear: bool) -> Image fails { Invalid } {
+    validate(img)?
+    if edge != "clear" && edge != "clamp" { fail Invalid { why: "expected clear or clamp edges" } }
+    let clamp = edge == "clamp"
+    let kernel = gaussian(sigma)?
+    let radius = kernel.len()/2
+    let out = solid(img.width,img.height,clear())?
+    let rows: Vec<BlurRow> = []
+    let next: u64 = 0
+    for y in 0..img.height {
+        while next < img.height && next <= y+radius {
+            let row = horizontal_row(img,next,kernel,clamp,linear)
+            if rows.len() < kernel.len() { rows.push(move row) }
+            else { rows[next%kernel.len()] = move row }
+            next += 1
+        }
+        for x in 0..img.width {
+            let total = Sum {}
+            for i in 0..kernel.len() {
+                let j = y.to_i64()+i.to_i64()-radius.to_i64()
+                if !clamp && (j < 0 || j >= img.height.to_i64()) {
+                    total.total += kernel[i]
+                } else {
+                    let slot = clamp_index(j,img.height)%kernel.len()
+                    accumulate_sum(mut total,rows[slot].values[x],kernel[i])
+                }
+            }
+            write_pixel(mut out,x,y,resolve(total,linear))
+        }
+    }
+    out
+}
