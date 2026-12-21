@@ -76,11 +76,5 @@ pub fn decode(bytes: Vec<u8>) -> Image fails { Invalid } {
     let p = parse_png(bytes)?
     let stride = p.width * 4
     let raw = inflate(p.compressed,(stride+1)*p.height)?
-    let img = Image { width: p.width, height: p.height }
-    for y in 0..p.height {
-        let i = y * (stride+1)
-        if raw[i] != 0 { fail Invalid { why: "unsupported PNG row filter" } }
-        img.pixels.push_bytes(raw.slice(i+1,i+1+stride))
-    }
-    img
+    Image { width: p.width, height: p.height, pixels: unfilter(raw,stride,4)? }
 }

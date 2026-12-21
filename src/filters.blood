@@ -1,0 +1,42 @@
+namespace optic
+
+fn distance(a: u64, b: u64) -> u64 {
+    if a > b { a - b } else { b - a }
+}
+
+fn predictor(kind: u8, a: u64, b: u64, c: u64) -> u64 {
+    if kind == 1 { return a }
+    if kind == 2 { return b }
+    if kind == 3 { return (a+b)/2 }
+    let da = distance(b,c)
+    let db = distance(a,c)
+    let dc = distance(a+b,2*c)
+    if da <= db && da <= dc { return a }
+    if db <= dc { return b }
+    c
+}
+
+fn unfilter(raw: Vec<u8>, stride: u64, channels: u64) -> Vec<u8> fails { Invalid } {
+    let pixels: Vec<u8> = []
+    let i: u64 = 0
+    while i < raw.len() {
+        let kind = raw[i]
+        i += 1
+        if kind > 4 { fail Invalid { why: "invalid PNG filter $kind" } }
+        if kind == 0 {
+            pixels.push_bytes(raw.slice(i,i+stride))
+            i += stride
+            continue
+        }
+        let start = pixels.len()
+        for x in 0..stride {
+            let a: u64 = if x < channels { 0 } else { pixels[start+x-channels].to_u64() }
+            let b: u64 = if start == 0 { 0 } else { pixels[start+x-stride].to_u64() }
+            let c: u64 = if x < channels || start == 0 { 0 } else { pixels[start+x-stride-channels].to_u64() }
+            let value = predictor(kind,a,b,c) + raw[i+x].to_u64()
+            pixels.push((value & 255).to_u8())
+        }
+        i += stride
+    }
+    pixels
+}

@@ -23,3 +23,12 @@ test "png round trip covers alpha and damaged chunks" {
     data[48] = data[48] ^ 1
     assert !readable(data)
 }
+
+test "reverse sub, up, average and Paeth filters across rows" {
+    let raw: Vec<u8> = [0,10,20,1,255,2,2,4,9,3,1,0,4,1,1]
+    let pixels = unfilter(raw,2,1)?
+    let expected: Vec<u8> = [10,20,255,1,3,10,2,6,3,7]
+    for i in 0..expected.len() { assert pixels[i] == expected[i] }
+    assert predictor(4,4,4,4) == 4
+    assert (unfilter([5,1],1,1) ?? []).len() == 0
+}
