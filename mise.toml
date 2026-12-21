@@ -31,3 +31,6 @@ run = "python tools/resize_oracle.py"
 
 [tasks.layers]
 run = "python tools/layers_oracle.py"
+
+[tasks.grade]
+run = "python tools/grade_oracle.py"

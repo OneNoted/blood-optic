@@ -44,3 +44,9 @@ Try `mise run run -- fit docs/point.png 128 128 contain area linear icon.png`. T
 ## Layers and effects
 
 Render the [framed print](examples/print.optic) with `mise run run -- render examples/print.optic print.png view=docs/point.png`. Read the [layer guide](docs/releases/v0.5.0.md) for PNG inputs, groups, snapshots, masks, borders, Gaussian blur and shadows. Run `mise run layers` for reference checks.
+
+## Color and texture
+
+![Relay](docs/relay.png)
+
+Try `mise run run -- render examples/relay.optic relay.png`. The [texture guide](docs/releases/v0.6.0.md) covers tileable noise, grain, two-ink screens, tone curves and perceptual grading. Run `mise run grade` for randomized checks.

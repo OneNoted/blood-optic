@@ -1,0 +1,49 @@
+canvas 288 192 131936
+space srgb
+noise 421 3 2 4 0:10112A,0.6:192341,1:555170
+fill FCF2DA
+circle 28 45 1.1
+circle 50 86 0.6
+circle 72 22 0.9
+circle 90 55 0.7
+circle 238 28 1
+circle 251 114 1
+circle 207 142 0.6
+circle 181 174 0.8
+circle 53 161 1
+circle 116 147 1.1
+circle 16 168 0.5
+circle 265 46 0.6
+circle 184 35 0.8
+circle 59 141 0.4
+circle 48 30 0.4
+circle 185 19 0.5
+circle 18 115 0.8
+fill E18767
+path M 42 150 C 24 127 225 33 246 49 C 261 65 65 164 42 150
+fill 212842
+path M 49 146 C 36 130 225 41 240 52 C 253 65 64 156 49 146
+begin normal 1
+fill ffffff
+circle 142 97 64
+snapshot planet
+clear 00000000
+turbulence 995 2 11 4 0:6F3054,0.4:C45559,0.7:FFA469,1:FFE692
+radial 101 60 105 0:FFE1A8DD,0.5:FF994617,0.8:341B4BB9,1:151637FF
+rect 0 0 288 192
+matte planet alpha
+grade 0 1.1 1.1 -6
+end
+fill F9B87B
+path M 42 150 C 65 164 261 65 246 49 C 268 69 57 175 42 150
+fill FFF1B3
+path M 49 146 C 64 156 253 65 240 52 C 257 66 63 160 49 146
+radial 226 154 18 0:FFE599,0.6:ED835B,1:582D56
+circle 231 158 12
+fill FFF1B3
+line 46 60 46 74 1.2
+line 39 67 53 67 1.2
+circle 46 67 2
+line 220 92 220 100 0.8
+line 216 96 224 96 0.8
+grain 7112 0.032
