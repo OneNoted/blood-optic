@@ -28,3 +28,7 @@ The importer handles noninterlaced grayscale, RGB, indexed, gray-alpha and RGBA 
 Convert writes straight RGBA8 and drops ancillary metadata, including color profiles and animation chunks. Samples are treated as sRGB. Sixteen-bit values round to the nearest byte. The encoder uses stored DEFLATE blocks, so files are large. Output paths are replaced on success.
 
 The Python oracle constructs its own packed PNGs and compares decoded bytes across all fifteen legal sample formats, every PNG row filter, split IDAT and multiblock streams.
+
+## Blend and mask
+
+The [light study](docs/releases/v0.2.0.md) uses multistop gradients, screen blending and channel masks. Choose linear-light or encoded sRGB compositing. Run `mise run colors` to check all nine modes.
