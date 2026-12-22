@@ -48,3 +48,6 @@ run = "python tools/browser_check.py"
 
 [tasks.animation]
 run = "python tools/animation_oracle.py"
+
+[tasks.codecs]
+run = "python tools/codec_check.py"
