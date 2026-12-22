@@ -46,11 +46,15 @@ fn stored(data: Vec<u8>) -> Vec<u8> {
 }
 
 fn png_header(img: Image, interlaced: bool) -> Vec<u8> {
+    image_header(img,8,6,interlaced)
+}
+
+fn image_header(img: Image, depth: u8, kind: u8, interlaced: bool) -> Vec<u8> {
     let out: Vec<u8> = [137,80,78,71,13,10,26,10]
     let header: Vec<u8> = []
     big32(mut header, img.width)
     big32(mut header, img.height)
-    let format: Vec<u8> = [8,6,0,0,if interlaced { 1u8 } else { 0u8 }]
+    let format: Vec<u8> = [depth,kind,0,0,if interlaced { 1u8 } else { 0u8 }]
     header.push_bytes(format)
     chunk(mut out, "IHDR", header)
     out
