@@ -45,12 +45,12 @@ fn stored(data: Vec<u8>) -> Vec<u8> {
     out
 }
 
-fn png_header(img: Image) -> Vec<u8> {
+fn png_header(img: Image, interlaced: bool) -> Vec<u8> {
     let out: Vec<u8> = [137,80,78,71,13,10,26,10]
     let header: Vec<u8> = []
     big32(mut header, img.width)
     big32(mut header, img.height)
-    let format: Vec<u8> = [8,6,0,0,0]
+    let format: Vec<u8> = [8,6,0,0,if interlaced { 1u8 } else { 0u8 }]
     header.push_bytes(format)
     chunk(mut out, "IHDR", header)
     out
@@ -58,7 +58,7 @@ fn png_header(img: Image) -> Vec<u8> {
 
 pub fn png(img: Image) -> Vec<u8> fails { Invalid } {
     validate(img)?
-    let out = png_header(img)
+    let out = png_header(img,false)
     chunk(mut out, "IDAT", patch_data(img,full_image(img)))
     chunk(mut out, "IEND", [])
     out
@@ -66,7 +66,7 @@ pub fn png(img: Image) -> Vec<u8> fails { Invalid } {
 
 pub fn pack(img: Image) -> Vec<u8> fails { Invalid } {
     validate(img)?
-    let out = png_header(img)
+    let out = png_header(img,false)
     let raw = filtered_image(img)
     chunk(mut out,"IDAT",compressed(raw))
     chunk(mut out,"IEND",[])

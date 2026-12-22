@@ -56,3 +56,30 @@ fn deinterlace(p: Png) -> Image fails { Invalid } {
     }
     out
 }
+
+fn encode_pass(mut raw: Vec<u8>, img: Image, pass: Pass) {
+    let previous: Vec<u8> = []
+    for j in 0..pass.height {
+        let row: Vec<u8> = []
+        let y = pass.y+j*pass.dy
+        for i in 0..pass.width {
+            let at = (y*img.width+pass.x+i*pass.dx)*4
+            row.push(img.pixels[at])
+            row.push(img.pixels[at+1])
+            row.push(img.pixels[at+2])
+            row.push(img.pixels[at+3])
+        }
+        filtered_row(mut raw,row,previous)
+        previous = move row
+    }
+}
+
+pub fn interlace(img: Image) -> Vec<u8> fails { Invalid } {
+    validate(img)?
+    let out = png_header(img,true)
+    let raw: Vec<u8> = []
+    for pass in adam7(img.width,img.height) { encode_pass(mut raw,img,pass) }
+    chunk(mut out,"IDAT",compressed(raw))
+    chunk(mut out,"IEND",[])
+    out
+}

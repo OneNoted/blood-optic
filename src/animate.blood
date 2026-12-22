@@ -4,7 +4,7 @@ fn animation_header(img: Image, t: Timeline) -> Vec<u8> fails { Invalid } {
     if img.width*img.height*t.frames > 16777216 {
         fail Invalid { why: "animation exceeds 16777216 total frame pixels" }
     }
-    let out = png_header(img)
+    let out = png_header(img,false)
     let control: Vec<u8> = []
     big32(mut control,t.frames)
     big32(mut control,t.plays)

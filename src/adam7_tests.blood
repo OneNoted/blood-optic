@@ -31,3 +31,16 @@ test "packed pass widths are padded and previous rows reset" {
     assert read_pixel(img,2,0).r == 0
     assert read_pixel(img,0,1).r == 0
 }
+
+test "interlaced RGBA round trips irregular and narrow shapes" {
+    for w in [1u64,13u64] {
+        for h in [1u64,9u64] {
+            let img = solid(w,h,clear())?
+            for i in 0..img.pixels.len() { img.pixels[i] = ((i*11)%256).to_u8() }
+            let bytes = interlace(img)?
+            assert bytes[28] == 1
+            let copy = decode(bytes)?
+            for i in 0..img.pixels.len() { assert img.pixels[i] == copy.pixels[i] }
+        }
+    }
+}
