@@ -66,9 +66,9 @@ pub fn main() -> u8 {
                 return 0
             }
             let scene_op = args.len() >= 3 && (args[0] == "render" || args[0] == "animate")
-            let indexed = args.len() >= 4 && (args[0] == "frame" || args[0] == "sheet")
-            if scene_op || indexed {
-                let target = if indexed { 3u64 } else { 2u64 }
+            let indexed_scene = args.len() >= 4 && (args[0] == "frame" || args[0] == "sheet")
+            if scene_op || indexed_scene {
+                let target = if indexed_scene { 3u64 } else { 2u64 }
                 let scene = Studio {}
                 for i in (target+1)..args.len() {
                     let pair = args[i].split_once("=") ?? fail Invalid { why: "expected NAME=INPUT.png" }
