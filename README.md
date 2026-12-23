@@ -4,28 +4,28 @@ A raster engine and image compositor written in Blood.
 
 ![Sunset at the point, rendered by Optic](docs/point.png)
 
-Render the [lighthouse scene](examples/point.optic) with `mise run run -- render examples/point.optic point.png`. See the [scene language](docs/releases/v0.3.0.md) for path syntax, brushes and coverage tests.
+Render the [lighthouse scene](examples/point.optic) with `build/optic render examples/point.optic point.png`. See the [scene language](docs/releases/v0.3.0.md) for path syntax, brushes and coverage tests.
 
 ## Build
 
-Install [mise](https://mise.jdx.dev/). It builds the pinned [Transfusion](https://github.com/AfkaraLP/transfusion) interpreter once and shares it between projects.
+Install [Blood](https://github.com/anomalyco/blood) and, for the short task names, [mise](https://mise.jdx.dev/).
 
 ```sh
-mise install
+mise run build
 mise run test
-mise run run -- --help
+build/optic --help
 ```
 
 ## Offline editor
 
-Run `mise run studio` and open the printed file URL. The [Darkroom guide](docs/releases/v0.7.0.md) covers local color grading, soft selection brushes, before and after comparisons and export. The self-contained HTML includes a Blood WebAssembly module and both example illustrations.
+Run `mise run studio` and open `build/studio.html`. The [Darkroom guide](docs/releases/v0.7.0.md) covers local color grading, soft selection brushes, before and after comparisons and export. The self-contained HTML includes a Blood WebAssembly module and both example illustrations.
 
 ## PNG tools
 
 ```sh
-mise run run -- solid 320 180 215970c0 swatch.png
-mise run run -- info swatch.png
-mise run run -- convert swatch.png copy.png
+build/optic solid 320x180 215970c0 swatch.png
+build/optic info swatch.png
+build/optic convert swatch.png copy.png
 mise run oracle
 ```
 
@@ -35,26 +35,26 @@ The importer handles both noninterlaced and Adam7 grayscale, RGB, indexed, gray-
 
 Convert writes straight RGBA8 and drops ancillary metadata, including color profiles and animation chunks. Samples are treated as sRGB. Sixteen-bit values round to the nearest byte. The default encoder uses stored DEFLATE blocks, so files are large. See the [PNG export guide](docs/releases/v0.9.0.md) for compact, interlaced and indexed writing. Output paths are replaced on success.
 
-The Python oracle constructs its own packed PNGs and compares decoded bytes across all fifteen legal sample formats, both scan orders, every PNG row filter, split IDAT and multiblock streams.
+The oracle compares animated, interlaced and indexed exports with what ffmpeg and ImageMagick read.
 
 ## Blend and mask
 
-The [light study](docs/releases/v0.2.0.md) uses multistop gradients, screen blending and channel masks. Choose linear-light or encoded sRGB compositing. Run `mise run colors` to check all nine modes.
+The [light study](docs/releases/v0.2.0.md) uses multistop gradients, screen blending and channel masks. Choose linear-light or encoded sRGB compositing. Run `mise run test` to check all nine modes.
 
 ## Framing and resampling
 
-Try `mise run run -- fit docs/point.png 128 128 contain area linear icon.png`. The [resampling guide](docs/releases/v0.4.0.md) covers the filters, centered crops, rotations and affine transforms. Verify with `mise run resize`.
+Try `build/optic resize docs/point.png 128x128 icon.png --filter area`. The [resampling guide](docs/releases/v0.4.0.md) covers the filters, centered crops, rotations and affine transforms. Verify with `mise run test`.
 
 ## Layers and effects
 
-Render the [framed print](examples/print.optic) with `mise run run -- render examples/print.optic print.png view=docs/point.png`. Read the [layer guide](docs/releases/v0.5.0.md) for PNG inputs, groups, snapshots, masks, borders, Gaussian blur and shadows. Run `mise run layers` for reference checks.
+Render the [framed print](examples/print.optic) with `build/optic render examples/print.optic print.png --image view=docs/point.png`. Read the [layer guide](docs/releases/v0.5.0.md) for PNG inputs, groups, snapshots, masks, borders, Gaussian blur and shadows. Run `mise run test` for reference checks.
 
 ## Color and texture
 
 ![Relay](docs/relay.png)
 
-Try `mise run run -- render examples/relay.optic relay.png`. The [texture guide](docs/releases/v0.6.0.md) covers tileable noise, grain, two-ink screens, tone curves and perceptual grading. Run `mise run grade` for randomized checks.
+Try `build/optic render examples/relay.optic relay.png`. The [texture guide](docs/releases/v0.6.0.md) covers tileable noise, grain, two-ink screens, tone curves and perceptual grading. Run `mise run test` for randomized checks.
 
 ## Animation
 
-Render [Orbit](examples/orbit.optic) with `mise run run -- animate examples/orbit.optic orbit.png`. The [timeline guide](docs/releases/v0.8.0.md) covers keyframes, palette changes and sprite sheets. Run `mise run animation` to validate animated PNG replay.
+Render [Orbit](examples/orbit.optic) with `build/optic animate examples/orbit.optic orbit.png`. The [timeline guide](docs/releases/v0.8.0.md) covers keyframes, palette changes and sprite sheets. Run `mise run test` to validate animated PNG replay.
