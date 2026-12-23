@@ -123,8 +123,8 @@ priv fn read(path: str) -> Vec<u8> needs { std.sys.Fs } fails { Failure } {
     try { std.sys.Fs.read(path)? } catch { error => fail .Io(error) }
 }
 
-priv fn write(path: str, move bytes: Vec<u8>) needs { std.sys.Fs } fails { Failure } {
-    try { std.sys.Fs.write(path, bytes)? } catch { error => fail .Io(error) }
+priv fn write(path: str, bytes: Vec<u8>) needs { std.sys.Fs } fails { Failure } {
+    try { std.sys.Fs.write_atomic(path, bytes)? } catch { error => fail .Io(error) }
 }
 
 priv const MAX_SCENE_BYTES: u64 = 16_777_216
