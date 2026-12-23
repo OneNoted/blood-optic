@@ -1,5 +1,10 @@
 namespace optic.scene
 
+priv struct Line {
+    number: u64
+    words: Vec<str>
+}
+
 priv enum Action {
     Fixed { command: Command }
     Keyed { words: Vec<str> }
@@ -13,67 +18,78 @@ priv struct Step {
 pub struct Scene {
     priv timing: Option<Timing>
     priv tracks: Map<str, Track>
-    priv canvas: Vec<str>
-    priv canvas_line: u64
+    priv canvas: Line
     priv steps: Vec<Step>
 }
 
-pub fn Scene.frames(scene: Scene) -> u64 { if scene.timing is .Some(t) { t.frames } else { 1 } }
+priv struct Draft {
+    timing: Option<Timing> = .None
+    tracks: Map<str, Track> = Map.new()
+    canvas: Option<Line> = .None
+    steps: Vec<Step> = []
+    open_layers: Vec<u64> = []
+}
 
 pub fn Scene.parse(source: str) -> Scene fails { Error } {
-    let scene = Scene { timing: .None, tracks: Map.new(), canvas: [], canvas_line: 0, steps: [] }
-    let open: Vec<u64> = []
-    let line: u64 = 0
+    let draft = Draft {}
+    let number: u64 = 0
     for text in source.lines() {
-        line += 1
+        number += 1
         let words = text.split_whitespace()
-        if words.len() == 0 { continue }
-        try { scene.read(words, line, mut open)? } catch { problem => fail Error { line: .Some(line), problem } }
+        if words.len() > 0 { located(.None, number, try draft.read(Line { number, words }))? }
     }
-    if scene.canvas.len() == 0 { fail Error { problem: .NoCanvas } }
-    if open.len() > 0 { fail Error { line: .Some(open[open.len() - 1]), problem: .BeginWithoutEnd } }
-    scene.check_tracks()?
-    scene
+    draft.finish()?
+}
+
+priv fn located<T>(frame: Option<u64>, line: u64, move result: Result<T, Problem>) -> T fails { Error } {
+    match move result {
+        .Ok(value) => value,
+        .Err(problem) => fail Error { frame, line: .Some(line), problem },
+    }
 }
 
 priv fn is_keyed(words: Vec<str>) -> bool { words.find_index({ word => word.starts_with("@") }) is .Some(_) }
 
-priv fn Scene.read(mut scene: Scene, move words: Vec<str>, line: u64, mut open: Vec<u64>) fails { Problem } {
-    let name = words[0].clone()
-    if name == "timeline" {
-        if scene.timing is .Some(_) || scene.canvas.len() > 0 { fail .MisplacedTimeline }
-        scene.timing = .Some(Timing.parse(move words)?)
-        return
+priv fn Draft.read(mut draft: Draft, move line: Line) fails { Problem } {
+    let name = line.words[0].clone()
+    match name {
+        "timeline" => {
+            if draft.timing is .Some(_) || draft.canvas is .Some(_) { fail .MisplacedTimeline }
+            draft.timing = .Some(Timing.parse(move line.words)?)
+        },
+        "track" | "index" | "palette" => {
+            let .Some(timing) = draft.timing else { fail .MisplacedTimeline }
+            let (key, track) = Track.parse(move line.words, timing.frames)?
+            if draft.tracks.contains(key) { fail .DuplicateTrack(key) }
+            draft.tracks.insert(key, track)
+        },
+        "canvas" => {
+            if draft.canvas is .Some(_) { fail .SecondCanvas }
+            if !is_keyed(line.words) { let _ = Canvas.parse(line.words.clone())? }
+            draft.canvas = .Some(line)
+        },
+        _ => {
+            if draft.canvas is .None { fail .CanvasFirst }
+            if name == "begin" { draft.open_layers.push(line.number) }
+            if name == "end" { let _ = draft.open_layers.pop() ?? fail .EndWithoutBegin }
+            let action: Action = if is_keyed(line.words) { .Keyed(line.words.clone()) } else { .Fixed(Command.parse(line.words.clone())?) }
+            draft.steps.push(Step { line: line.number, action })
+        },
     }
-    if name == "track" || name == "index" || name == "palette" {
-        let .Some(timing) = scene.timing else { fail .MisplacedTimeline }
-        let (key, track) = Track.parse(move words, timing.frames)?
-        if scene.tracks.contains(key) { fail .DuplicateTrack(key) }
-        scene.tracks.insert(key, track)
-        return
-    }
-    if name == "canvas" {
-        if scene.canvas.len() > 0 { fail .SecondCanvas }
-        if !is_keyed(words) { let _ = Canvas.parse(words.clone())? }
-        scene.canvas = move words
-        scene.canvas_line = line
-        return
-    }
-    if scene.canvas.len() == 0 { fail .CanvasFirst }
-    if name == "begin" { open.push(line) }
-    if name == "end" { let _ = open.pop() ?? fail .EndWithoutBegin }
-    let action: Action = if is_keyed(words) { .Keyed(words) } else { .Fixed(Command.parse(move words)?) }
-    scene.steps.push(Step { line, action })
 }
 
-priv fn Scene.check_tracks(scene: Scene) fails { Error } {
-    try { let _ = scene.keyed(scene.canvas, 0)? } catch { problem => fail Error { line: .Some(scene.canvas_line), problem } }
+priv fn Draft.finish(move draft: Draft) -> Scene fails { Error } {
+    let .Some(canvas) = move draft.canvas else { fail Error { problem: .NoCanvas } }
+    if (try draft.open_layers.pop()).ok() is .Some(line) { fail Error { line: .Some(line), problem: .BeginWithoutEnd } }
+    let scene = Scene { timing: draft.timing, tracks: move draft.tracks, canvas, steps: move draft.steps }
+    let _ = located(.None, scene.canvas.number, try scene.keyed(scene.canvas.words, 0))?
     for step in scene.steps {
-        if step.action is .Keyed(words) {
-            try { let _ = scene.keyed(words, 0)? } catch { problem => fail Error { line: .Some(step.line), problem } }
-        }
+        if step.action is .Keyed(words) { let _ = located(.None, step.line, try scene.keyed(words, 0))? }
     }
+    scene
 }
+
+pub fn Scene.frames(scene: Scene) -> u64 { if scene.timing is .Some(timing) { timing.frames } else { 1 } }
 
 priv fn Scene.keyed(scene: Scene, words: Vec<str>, frame: u64) -> Vec<str> fails { Problem } {
     let out: Vec<str> = []
@@ -92,23 +108,25 @@ priv fn Scene.keyed(scene: Scene, words: Vec<str>, frame: u64) -> Vec<str> fails
 pub fn Scene.render(scene: Scene, frame: u64, images: Map<str, optic.Image>) -> optic.Image fails { Error } {
     if frame >= scene.frames() { fail Error { problem: .NoSuchFrame(scene.frames()) } }
     let shown: Option<u64> = if scene.timing is .Some(_) { .Some(frame) } else { .None }
-    let stage = try { Stage.open(Canvas.parse(scene.keyed(scene.canvas, frame)?)?)? } catch {
-        problem => fail Error { frame: shown, line: .Some(scene.canvas_line), problem },
-    }
-    for step in scene.steps {
-        try {
-            match step.action {
-                .Fixed(command) => stage.run(command, images)?,
-                .Keyed(words) => stage.run(Command.parse(scene.keyed(words, frame)?)?, images)?,
-            }
-        } catch { problem => fail Error { frame: shown, line: .Some(step.line), problem } }
-    }
+    let stage = located(shown, scene.canvas.number, try scene.open(frame))?
+    for step in scene.steps { located(shown, step.line, try scene.perform(step, frame, mut stage, images))? }
     move stage.canvas
+}
+
+priv fn Scene.open(scene: Scene, frame: u64) -> Stage fails { Problem } {
+    Stage.open(Canvas.parse(scene.keyed(scene.canvas.words, frame)?)?)?
+}
+
+priv fn Scene.perform(scene: Scene, step: Step, frame: u64, mut stage: Stage, images: Map<str, optic.Image>) fails { Problem } {
+    match step.action {
+        .Fixed(command) => stage.run(command, images)?,
+        .Keyed(words) => stage.run(Command.parse(scene.keyed(words, frame)?)?, images)?,
+    }
 }
 
 priv fn Scene.render_next(scene: Scene, frame: u64, size: optic.Size, images: Map<str, optic.Image>) -> optic.Image fails { Error } {
     let img = scene.render(frame, images)?
-    if img.size() != size { fail Error { frame: .Some(frame), line: .Some(scene.canvas_line), problem: .CanvasChanged } }
+    if img.size() != size { fail Error { frame: .Some(frame), line: .Some(scene.canvas.number), problem: .CanvasChanged } }
     img
 }
 
