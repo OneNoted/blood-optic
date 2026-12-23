@@ -145,7 +145,7 @@ end</code></pre>
 <pre><code>optic resize photo.jpg 400x400 square.webp --fit cover
 optic over photo.jpg logo.png signed.png --x 40 --y 40 --opacity 0.6
 optic convert icon.png small.png --layout indexed</code></pre>
-        <p><a href="https://github.com/OneNoted/blood-optic/blob/master/docs/scenes.md">Guide to the scene language</a></p>
+        <p><a href="https://github.com/OneNoted/blood-optic/blob/main/docs/scenes.md">Guide to the scene language</a></p>
     </div>
 </section>
 <section class="band most" id="install">
@@ -162,6 +162,7 @@ blood build -o build/optic</code></pre>
         <h2>What it cannot do</h2>
         <ul>
             <li>It has no layers, crop or text in the darkroom. Layers are in the scene language.</li>
+            <li>Detail and Grain work on single pixels, so in the export of a large photo they look finer than in the preview.</li>
             <li>Colors have 8 bits per channel between steps, so many strong changes in a row can show bands.</li>
             <li>The program ignores color profiles, so photos in a wide color space look duller than they should. The browser converts them.</li>
             <li>Pictures above 16.7 million pixels are reduced in the browser and refused by the program.</li>
@@ -180,7 +181,7 @@ blood build -o build/optic</code></pre>
     std.f64.min(1.0, turned)
 }</code></pre>
         <p>In the darkroom the picture is cut into bands. Each core develops one band in its own copy of the module, and the page puts them together again.</p>
-        <p><a href="https://github.com/OneNoted/blood-optic">Read the source on GitHub</a> or start with <a href="https://github.com/OneNoted/blood-optic/tree/master/docs">the guides</a>.</p>
+        <p><a href="https://github.com/OneNoted/blood-optic">Read the source on GitHub</a> or start with <a href="https://github.com/OneNoted/blood-optic/tree/main/docs">the guides</a>.</p>
         <h2>From the same workshop</h2>
         <ul>
             <li><a href="https://onenoted.github.io/blood-groove/">Groove</a> edits and mixes sound the way this page edits light.</li>

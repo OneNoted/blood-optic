@@ -10,7 +10,7 @@ Open any picture your browser can read with **Open a photo**, by dropping it on 
 
 You edit a preview of up to 1,200,000 pixels. **Export PNG** develops the original with the same settings, up to 16,777,216 pixels and 16,384 per side. A bigger picture is reduced when you open it, and the page says so. The comparison line and the mask color are never in the saved file.
 
-Closing or reloading the page throws your changes away.
+Closing or reloading the page throws your changes away. The browser asks first if you have not exported them.
 
 ## Sliders
 
