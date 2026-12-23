@@ -31,8 +31,11 @@ curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
 export PATH="$HOME/.blood/bin:$PATH"
 git clone https://github.com/OneNoted/blood-optic
 cd blood-optic
+blood pkg update
 blood build -o build/optic
 ```
+
+`blood pkg update` fetches the one package it uses, `image`, in the version that belongs to your Blood.
 
 ## A first session
 

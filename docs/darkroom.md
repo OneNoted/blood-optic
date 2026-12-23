@@ -66,6 +66,7 @@ Grain is there too, as `grain SEED STRENGTH`. Vignette, detail and selections by
 ## Build it yourself
 
 ```sh
+blood pkg update
 mise run site
 ```
 
