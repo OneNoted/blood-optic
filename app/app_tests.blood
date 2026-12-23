@@ -64,6 +64,8 @@ test "mistakes are explained in one line" {
         assert optic_run("solid 4x4 ffffff out.txt").contains("a file ending in .png")
         std.sys.write_text("good.optic", "canvas 4 4 000000\n")?
         assert optic_run("render good.optic out.png -i a=notes.png") == "notes.png: not an image that Optic can read"
+        std.sys.write_text("framed.optic", "canvas 4 4 000000\nstamp view 0 0\n")?
+        assert optic_run("render framed.optic out.png") == "framed.optic: line 2: unknown image: view (lend it with --image view=PATH)"
         assert optic_run("solid 1x1 ffffff dot.png") == "done"
         assert optic_run("render good.optic out.png -i a=dot.png -i a=dot.png") == "two images are named a"
         assert optic_run("render good.optic out.png -i a").contains("NAME=PATH")

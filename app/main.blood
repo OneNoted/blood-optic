@@ -26,14 +26,19 @@ pub enum Failure {
 pub fn Failure.message(failure: Failure) -> str {
     match failure {
         .Io(error) => "${error.path}: ${error.kind}",
-        .NotText(path) => "$path: not UTF-8 text",
+        .NotText(path) => "${label(path)}: not UTF-8 text",
         .Image { path, error } => "$path: ${error.message()}",
         .OnlyPng(what) => "$what needs an output that ends in .png",
-        .Scene { path, error } => "$path: ${error.message()}",
+        .Scene { path, error } => {
+            let hint = if error.problem is .UnknownImage(name) { " (lend it with --image $name=PATH)" } else { "" }
+            "${label(path)}: ${error.message()}$hint"
+        },
         .Raster(error) => error.message(),
         .NameTwice(name) => "two images are named $name",
     }
 }
+
+priv fn label(path: str) -> str { if path == "-" { "standard input" } else { path.clone() } }
 
 pub fn run(command: Command) needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
     match command {
@@ -88,7 +93,7 @@ pub fn run(command: Command) needs { std.sys.Fs, std.sys.Stdio } fails { Failure
             let brush = if center is .Some(at) && radius is .Some(r) {
                 raster(try optic.Brush.around(at, r, stops.clone(), space))?
             } else {
-                optic.Brush.across(size, angle, stops.clone(), space)
+                raster(try optic.Brush.across(size, angle, stops.clone(), space))?
             }
             img.repaint { x, y, _ => brush.at(x, y) }
             save(output, img)?
@@ -106,7 +111,7 @@ priv fn raster<T>(move result: Result<T, optic.Error>) -> T fails { Failure } {
 priv fn drawn<T>(path: str, move result: Result<T, optic.scene.Error>) -> T fails { Failure } {
     match move result {
         .Ok(value) => value,
-        .Err(error) => fail .Scene { path: if path == "-" { "standard input" } else { path.clone() }, error },
+        .Err(error) => fail .Scene { path: path.clone(), error },
     }
 }
 

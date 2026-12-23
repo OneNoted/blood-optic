@@ -58,8 +58,8 @@ pub fn Brush.around(center: Point, radius: f64, move stops: Stops, space: Space)
     .Radial { center, radius: positive("gradient radius", radius)?, stops, space }
 }
 
-pub fn Brush.across(size: Size, degrees: f64, move stops: Stops, space: Space) -> Brush {
-    let along = direction(degrees)
+pub fn Brush.across(size: Size, degrees: f64, move stops: Stops, space: Space) -> Brush fails { Error } {
+    let along = direction(within("angle", degrees, -MAX_NUMBER, MAX_NUMBER)?)
     let span = along.x.abs() * (size.width - 1).to_f64() + along.y.abs() * (size.height - 1).to_f64()
     let step = if span < 1e-9 { Point { x: 0.0, y: 0.0 } } else { Point { x: along.x / span, y: along.y / span } }
     let origin = Point { x: size.width.to_f64() * 0.5, y: size.height.to_f64() * 0.5 }

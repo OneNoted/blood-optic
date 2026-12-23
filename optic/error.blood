@@ -23,7 +23,7 @@ pub fn Error.message(e: Error) -> str {
     match e {
         .BadSize(size) => "invalid image size $size (at most $MAX_SIDE per side and $MAX_PIXELS pixels)",
         .WrongPixelCount { size, pixels } => "$pixels pixels do not fill an image of $size",
-        .OutOfRange { what, low, high } => "$what must be $low to $high",
+        .OutOfRange { what, low, high } => "$what must be ${plain(low)} to ${plain(high)}",
         .NotPositive(what) => "$what must be positive",
         .FlatGradient => "gradient endpoints are too close",
         .SingularMatrix => "singular matrix: the transform flattens the image",
@@ -38,6 +38,8 @@ pub fn Error.message(e: Error) -> str {
         .Unencodable => "the format cannot hold these colors",
     }
 }
+
+priv fn plain(v: f64) -> str { if v == v.trunc() { "${v.to_i64()}" } else { "$v" } }
 
 priv fn within(what: str, value: f64, low: f64, high: f64) -> f64 fails { Error } {
     if !(value >= low && value <= high) { fail .OutOfRange { what: what.clone(), low, high } }
