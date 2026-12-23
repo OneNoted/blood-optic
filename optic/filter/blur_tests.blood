@@ -54,6 +54,13 @@ test "a hard shadow takes the alpha of the artwork and stays behind it" {
     assert img.at(0, 0) == Color.parse("ff000040")? && img.at(1, 0) == artwork && img.at(2, 0).a == 0
 }
 
+test "a shadow leaves hidden color alone where it does not fall" {
+    let img = Image.filled(Size { width: 3, height: 1 }, Color.parse("22cc9900")?)?
+    img.set(0, 0, Color.parse("ffffff")?)
+    img.shadow(Shadow { dx: 1, dy: 0, sigma: 0.0, ink: Color.parse("112233")? }, .Linear)?
+    assert img.at(1, 0) == Color.parse("112233")? && img.at(2, 0) == Color.parse("22cc9900")?
+}
+
 test "a shadow moved out of sight still softens into view" {
     let artwork = Color.parse("00ffff")?
     let img = Image.from_pixels(Size { width: 3, height: 1 }, [artwork, CLEAR, CLEAR])?

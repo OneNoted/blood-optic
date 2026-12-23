@@ -48,6 +48,9 @@ pub fn Image.shadow(mut img: Image, shadow: Shadow, space: Space) fails { Error 
     let across = centered_taps(weights, img.size.width, shadow.dx, .Clear)
     let down = centered_taps(weights, img.size.height, shadow.dy, .Clear)
     let below = convolve(img, across, down, space) { sum => Color { a: byte(unit(shadow.ink.a) * sum.a), ..shadow.ink } }
-    below.composite(img, 0, 0, Blend { space })
-    img = move below
+    let blend = Blend { space }
+    img.repaint { x, y, c =>
+        let behind = below.at(x, y)
+        if behind.a == 0 { c } else { blend.over(behind, c, 1.0) }
+    }
 }
