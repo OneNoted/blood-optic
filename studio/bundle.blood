@@ -13,6 +13,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
     let bundle = try { cli.parse<Bundle>(std.os.args())? } catch { usage => return cli.report(usage) }
     try {
         std.sys.write_text(bundle.output, page(bundle.module)?)?
+        std.sys.Stdio.write_out("Open ${bundle.output} in a browser\n")?
         0
     } catch {
         std.sys.IoError { path, kind } => {
