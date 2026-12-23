@@ -1,5 +1,6 @@
 Package {
     name: "optic.app"
+    version: "0.10.0"
     src: "app"
     entry: "optic.app.main"
     deps: [

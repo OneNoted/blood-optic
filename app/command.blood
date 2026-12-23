@@ -3,6 +3,7 @@ namespace optic.app
 @derive(cli.Command)
 @cli.Command(
     name: "optic",
+    version: "optic 0.10.0",
     about: "Draw, composite and convert images",
     after_help: "Images are read as PNG, JPEG, WebP, GIF, BMP, QOI or PPM, and written in the format their extension names.\nRun 'optic syntax' for the scene language.",
 )
