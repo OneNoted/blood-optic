@@ -17,7 +17,7 @@ fn develop_pixel(c: Color, x: u64, y: u64, amount: u8, t: Treatment) -> Color {
         let u = (2.0*x.to_f64()+1.0)/t.width-1.0
         let v = (2.0*y.to_f64()+1.0)/t.height-1.0
         let weight = smooth((u*u+v*v)*0.5)
-        g.gain = g.gain*2.0.pow(-t.vignette*weight)
+        g.gain = g.gain*2.0f64.pow(-t.vignette*weight)
     }
     let p = grade_pixel(c,g)
     if t.grain > 0.0 { p = grain_pixel(p,x,y,t.seed,t.grain) }

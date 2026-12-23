@@ -10,7 +10,7 @@ struct Grade {
 
 fn grading(ev: f64, contrast: f64, saturation: f64, hue: f64) -> Grade {
     let angle = hue*0.017453292519943295
-    Grade { gain: 2.0.pow(ev), contrast: contrast, u: saturation*angle.cos(), v: saturation*angle.sin() }
+    Grade { gain: 2.0f64.pow(ev), contrast: contrast, u: saturation*angle.cos(), v: saturation*angle.sin() }
 }
 
 fn tone(c: u8, g: Grade) -> f64 {

@@ -18,7 +18,7 @@ fn shadow_row(mut strip: Vec<f64>, img: Image, y: u64, dx: i64, kernel: Vec<f64>
 
 pub fn shadow(mut img: Image, dx: i64, dy: i64, sigma: f64, ink: Color, linear: bool) fails { Invalid } {
     validate(img)?
-    let kernel = if sigma == 0.0 { [1.0] } else { gaussian(sigma)? }
+    let kernel: Vec<f64> = if sigma == 0.0 { [1.0] } else { gaussian(sigma)? }
     let radius = (kernel.len()/2).to_i64()
     let xlimit = img.width.to_i64()+radius
     let ylimit = img.height.to_i64()+radius

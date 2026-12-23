@@ -123,5 +123,5 @@ fn finish_scene(mut s: Studio) -> Image fails { Invalid } {
         let at = s.stack[s.stack.len()-1].line
         fail Invalid { why: "line $at: begin without end" }
     }
-    move s.img
+    std.mem.replace(mut s.img, Image { width: 0, height: 0 })
 }

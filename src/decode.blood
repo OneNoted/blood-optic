@@ -12,7 +12,7 @@ fn inflate(data: Vec<u8>, expected: u64) -> Vec<u8> fails { Invalid } {
         fail Invalid { why: "invalid zlib header" }
     }
     let end = data.len() - 4
-    let raw = zip.inflate_raw(data.slice(2,end), expected) ?? fail Invalid { why: "invalid DEFLATE data" }
+    let raw = std.compress.deflate.inflate(data.slice(2,end), std.compress.deflate.Options { max_out: expected }) ?? fail Invalid { why: "invalid DEFLATE data" }
     if raw.len() != expected { fail Invalid { why: "wrong decompressed size" } }
     if adler(raw) != word(data,end) { fail Invalid { why: "Adler-32 mismatch" } }
     raw
@@ -49,7 +49,7 @@ fn parse_png(bytes: Vec<u8>) -> Png fails { Invalid } {
             let letter = bytes[k] | 32
             if letter < 97 || letter > 122 { fail Invalid { why: "invalid chunk name" } }
         }
-        let tag = std.text.from_utf8_slice(bytes.view_of()[i+4..start])?
+        let tag = std.text.from_utf8_slice(bytes.view_of()[i+4..start]) ?? fail Invalid { why: "invalid chunk name" }
         if std.hash.crc32(bytes.slice(i+4,end)).to_u64() != word(bytes,end) {
             fail Invalid { why: "$tag checksum mismatch" }
         }

@@ -21,7 +21,7 @@ test "dimension and color validation" {
     }
     let bad = solid(0,1,color("abcdef")?) ?? Image { width: 0, height: 0 }
     assert bad.height == 0
-    assert adler(std.text.to_bytes("Wikipedia")) == 300286872
+    assert adler(std.bytes.of_str("Wikipedia")) == 300286872
 }
 
 test "coverage bounds include partly transparent edges" {

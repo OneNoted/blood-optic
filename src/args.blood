@@ -2,7 +2,7 @@ namespace optic
 
 fn offset(s: str) -> i64 fails { Invalid } {
     let negative = s.starts_with("-")
-    let digits = if negative { s[1..s.len()] } else { s.clone() }
+    let digits: view str = if negative { s[1..] } else { s }
     let n = size(digits)?
     if n > 2147483647 { fail Invalid { why: "coordinate out of range" } }
     if negative { -n.to_i64() } else { n.to_i64() }

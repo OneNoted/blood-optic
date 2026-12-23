@@ -43,7 +43,7 @@ test "duplicate snapshots do not replace saved content" {
 
 test "bound images can be fitted and mapped into the scene" {
     let source = solid(2,1,color("ec3193")?)?
-    let assets = [Asset { name: "tile", image: source }]
+    let assets: Vec<Asset> = [Asset { name: "tile", image: source }]
     let img = render_with("canvas 4 4 00000000\nplace tile contain nearest\nwarp tile 1,0,0,1,1,0 nearest",assets)?
     assert read_pixel(img,0,0) == clear()
     assert read_pixel(img,1,0) == color("ec3193")?
