@@ -124,17 +124,18 @@ priv fn read(path: str) -> Vec<u8> needs { std.sys.Fs } fails { Failure } {
 }
 
 priv fn write(path: str, bytes: Vec<u8>) needs { std.sys.Fs } fails { Failure } {
-    try { std.sys.Fs.write_atomic(path, bytes)? } catch { error => fail .Io(error) }
+    let target = std.path.resolve(path) ?? path.clone()
+    try { std.sys.Fs.write_atomic(target, bytes)? } catch { error => fail .Io(std.sys.IoError { path: path.clone(), ..error }) }
 }
 
-priv const MAX_SCENE_BYTES: u64 = 16_777_216
+priv fn read_input() -> Vec<u8> needs { std.sys.Stdio } fails { Failure } {
+    let input = std.bytes.Bytes.new()
+    try { while std.sys.Stdio.read_in(mut input)? > 0 {} } catch { error => fail .Io(error) }
+    input.into_vec()
+}
 
 priv fn load_scene(path: str) -> optic.scene.Scene needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
-    let bytes = if path == "-" {
-        try { std.sys.Stdio.read_all_bytes(MAX_SCENE_BYTES)?.into_vec() } catch { error => fail .Io(error) }
-    } else {
-        read(path)?
-    }
+    let bytes = if path == "-" { read_input()? } else { read(path)? }
     let source = bytes.into_str() ?? fail .NotText(path.clone())
     drawn(path, try optic.scene.Scene.parse(source))?
 }

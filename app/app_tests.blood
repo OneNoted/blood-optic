@@ -68,7 +68,30 @@ test "mistakes are explained in one line" {
         assert optic_run("render framed.optic out.png") == "framed.optic: line 2: unknown image: view (lend it with --image view=PATH)"
         assert optic_run("solid 1x1 ffffff dot.png") == "done"
         assert optic_run("render good.optic out.png -i a=dot.png -i a=dot.png") == "two images are named a"
-        assert optic_run("render good.optic out.png -i a").contains("NAME=PATH")
+        for binding in ["a", "=dot.png", "a="] { assert optic_run("render good.optic out.png -i $binding").contains("NAME=PATH") }
+        assert (try cli.parse<Command>(["render", "good.optic", "out.png", "-i", "two words=dot.png"])) is .Err(e) && e.message.contains("a name of one word")
+    }
+}
+
+test "a scene comes from standard input, however long it is" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("canvas 2 1 000000\n")
+        for _ in 0..3000u64 { std.sys.Stdio.Capture.feed_text("fill ff8040                    \n") }
+        std.sys.Stdio.Capture.feed_text("rect 1 0 1 1\n")
+        assert optic_run("render - out.png") == "done"
+        assert optic.Image.decode(std.sys.Fs.read("out.png")?)?.at(1, 0) == optic.Color.parse("ff8040")?
+    }
+}
+
+test "writing to a link fills the file behind it" {
+    provide { std.sys.Host } {
+        let folder = std.r#test.TempDir.with_prefix("optic")?
+        defer std.r#test.TempDir.close_quiet(move folder)
+        let (file, link) = (folder.join("file.png")?, folder.join("link.png")?)
+        assert optic_run("solid 2x1 ec3193 $file") == "done"
+        std.sys.Fs.symlink("file.png", link)?
+        assert optic_run("solid 4x3 ec3193 $link") == "done"
+        assert load(file)?.size() == optic.Size { width: 4, height: 3 } && std.sys.Fs.lstat(link)?.kind is .Symlink
     }
 }
 

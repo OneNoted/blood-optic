@@ -177,8 +177,10 @@ impl cli.Value for Binding {
     fn kind() -> cli.Kind { .One }
     fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
         let text = texts.pop() ?? ""
-        let pair = text.split_once("=") ?? fail cli.ValueError { text: text.clone(), expected: "NAME=PATH" }
-        if pair.before == "" || pair.after == "" { fail cli.ValueError { text: text.clone(), expected: "NAME=PATH" } }
+        let refused = cli.ValueError { text: text.clone(), expected: "NAME=PATH, with a name of one word" }
+        let pair = text.split_once("=") ?? fail refused
+        let words = pair.before.split_whitespace()
+        if words.len() != 1 || words[0] != pair.before || pair.after == "" { fail refused }
         Binding { name: pair.before.clone(), path: pair.after.clone() }
     }
     fn choices() -> Vec<str> { [] }
