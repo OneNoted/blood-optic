@@ -8,7 +8,7 @@ New:
 
 - The darkroom opens a photo at once, shows before and after with a line you can drag, and offers looks that adapt to your photo.
 - It works on up to eight cores, edits a preview and exports the original at up to 16.7 million pixels. The limit was 2 million.
-- The program reads and writes JPEG, WebP, GIF, BMP, QOI and PPM as well as PNG.
+- The program reads and writes JPEG, WebP, GIF, BMP, QOI and PPM as well as PNG. A photo that a phone stored sideways is turned upright.
 - Every command has `--help`, and options have names. `optic syntax` lists the scene language.
 - PNG files are compressed, and animated PNG stores only what changed between frames.
 
@@ -20,6 +20,7 @@ Changed:
 - `resize` shows the whole picture by default. Use `--fit stretch` for the old behavior.
 - `info` no longer prints the bit depth of a PNG, and 16-bit samples lose their low byte instead of being rounded.
 - Opaque pictures are saved without an alpha channel.
+- A mistake in a scene or an image ends the program with status 1. Status 2 means wrong arguments.
 
 ## Earlier versions
 

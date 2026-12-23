@@ -171,7 +171,7 @@ blood build -o build/optic</code></pre>
     </div>
     <div class="column">
         <h2>How it is made</h2>
-        <p>Optic is written in Blood, a new systems language. The engine is one package without any right to read files, use the network or see the clock, and the compiler checks that. The command line and the WebAssembly module are two thin packages around it.</p>
+        <p>Optic is written in Blood, a new systems language. In Blood a function that reads a file, uses the network or looks at the clock has to say so in its signature. In the engine none does, and the compiler checks that. The command line and the WebAssembly module are two thin packages around it.</p>
         <p>This is the function behind the Exposure and Contrast sliders. It works on light, with 0.18 as the gray that contrast leaves alone.</p>
 <pre><code>priv fn Grade.tone(grade: Grade, light: f64) -> f64 {
     let v = light * grade.gain

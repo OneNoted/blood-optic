@@ -79,4 +79,4 @@ build/optic over black.png white.png numbers.png --opacity 0.5 --space srgb
 
 ## What is not kept
 
-Reading an image keeps 8 bits per channel and drops everything but the pixels: color profiles, camera data and all frames of an animation after the first. Rotation that a phone wrote into a JPEG is ignored here, though the darkroom applies it.
+Reading an image keeps 8 bits per channel and drops everything but the pixels: color profiles, camera data and all frames of an animation after the first. A JPEG that a phone stored sideways is turned upright first.

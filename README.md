@@ -71,7 +71,7 @@ optic: standard input: line 2: usage: circle X Y RADIUS
 
 | Folder | What is in it |
 |---|---|
-| [optic](optic) | The engine: pixels, shapes, filters, scenes and three PNG writers. Its manifest allows it no files, network or clock, and the compiler holds it to that |
+| [optic](optic) | The engine: pixels, shapes, filters, scenes and three PNG writers. In Blood a function that touches a file or the clock has to say so in its signature. Here none does, and the compiler checks that |
 | [app](app) | The command line. Its options are types, so `cli` writes the parser and the help |
 | [studio](studio) | The darkroom: a 35 KB WebAssembly module of eight functions, the page around it, and the Blood program that packs both into one file |
 
