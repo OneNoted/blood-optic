@@ -52,7 +52,7 @@
 <body>
 <header>
     <a class="brand" href="./"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="5"/><path d="M7 25 25 7" stroke="currentColor" stroke-width="4"/></svg>Optic</a>
-    <h1>Edit a photo in your browser. It stays on your computer.</h1>
+    <h1>Edit a photo in your browser. It stays on your device.</h1>
     <nav aria-label="This page">
         <a href="#command-line">Command line</a>
         <a href="#install">Install</a>
@@ -81,7 +81,7 @@
     <div class="private">
         <p>Open any picture that your browser can read: with the button, by dropping it here or by pasting it. You edit a preview of up to 1.2 million pixels, and Export PNG develops the original at up to 16.7 million.</p>
         <p>There is no server behind this page. The browser decodes your photo, a 35 KB WebAssembly module changes it on up to eight cores, and the browser saves it. The page's own policy forbids requests to other hosts.</p>
-        <p class="ways"><a href="darkroom/">Open the darkroom in a full window</a> <a href="darkroom/index.html" download="optic-darkroom.html">Save it as one HTML file that works offline</a></p>
+        <p class="ways"><a href="darkroom/">Open the darkroom in a full window</a> <a href="darkroom/index.html" download="optic-darkroom.html">Save it as one HTML file that works offline (330 KB)</a></p>
     </div>
 </section>
 <section class="band eighteenth" id="light-and-numbers">
@@ -89,7 +89,7 @@
         <h2>It mixes light, not file numbers</h2>
         <p>The gray behind this text is a photographer's gray card. It gives back 18% of the light that falls on it. An image file writes that as 118 of 255, because files count brightness the way eyes do.</p>
         <p>So the average of two file numbers is the wrong light. Optic turns the numbers into light first, then blends, blurs, resizes and exposes. Contrast turns around this gray, and Auto exposure brings the middle of your picture to it.</p>
-        <p>Each band of this page gives off twice the light of the one above: 9%, 18%, 36% and 72%.</p>
+        <p>The four gray bands of this page double in light from one to the next: 9%, 18%, 36% and 72%.</p>
     </div>
     <figure class="stripes">
         <div role="img" aria-label="Fine black and white stripes between two grays. The right gray matches the stripes, the left one is too dark."><span></span><span></span><span></span></div>
@@ -107,7 +107,11 @@
     <figure class="print wide">
         <img src="strip.jpg" width="1200" height="480" loading="lazy" alt="A photo of rocks and sea in five vertical strips, from dark on the left to very bright on the right">
         <figcaption>
-            <p>A test strip shows one photo at five exposures, one stop apart. Darkroom printers make it to find the right time. Here it is a 58-line scene, and this is one of its strips.</p>
+            <div>
+                <p>A test strip shows one photo at five exposures, one stop apart. Darkroom printers make it to find the right time. Here it is a scene of 58 lines, and these are the lines for one of its strips: draw a rectangle, keep it, draw the photo, expose it, cut it.</p>
+<pre><code>optic render examples/strip.optic strip.jpg \
+  --image photo=site/corbiere.webp</code></pre>
+            </div>
 <pre><code>begin normal 1
 fill ffffff
 rect 480 0 240 480
@@ -118,8 +122,6 @@ grade 1 1 1 0
 matte strip alpha
 forget strip
 end</code></pre>
-<pre><code>optic render examples/strip.optic strip.jpg \
-  --image photo=site/corbiere.webp</code></pre>
         </figcaption>
     </figure>
     <div class="pair">
@@ -131,7 +133,7 @@ end</code></pre>
             </figcaption>
         </figure>
         <figure class="print">
-            <picture><source media="(prefers-reduced-motion: reduce)" srcset="orbit-still.webp"><img src="orbit.png" width="128" height="80" loading="lazy" alt="Animated drawing of a moon that circles a planet"></picture>
+            <picture><source media="(prefers-reduced-motion: reduce)" srcset="orbit-still.webp"><img class="orbit" src="orbit.png" width="128" height="80" loading="lazy" alt="Animated drawing of a moon that circles a planet"></picture>
             <figcaption>
                 <p>Any number in a scene can follow keyframes. These 48 frames take 25 KB as an animated PNG, because each one stores only the pixels that changed.</p>
 <pre><code>optic animate examples/orbit.optic orbit.png</code></pre>
@@ -142,7 +144,7 @@ end</code></pre>
         <p>Single commands do the everyday work. Files can be PNG, JPEG, WebP, GIF, BMP, QOI or PPM.</p>
 <pre><code>optic resize photo.jpg 400x400 square.webp --fit cover
 optic over photo.jpg logo.png signed.png --x 40 --y 40 --opacity 0.6
-optic convert drawing.png small.png --layout indexed</code></pre>
+optic convert icon.png small.png --layout indexed</code></pre>
         <p><a href="https://github.com/OneNoted/blood-optic/blob/master/docs/scenes.md">Guide to the scene language</a></p>
     </div>
 </section>
@@ -160,7 +162,7 @@ blood build -o build/optic</code></pre>
         <ul>
             <li>It has no layers, crop or text in the darkroom. Layers are in the scene language.</li>
             <li>Colors have 8 bits per channel between steps, so many strong changes in a row can show bands.</li>
-            <li>It ignores color profiles. Photos in a wide color space look duller than they should.</li>
+            <li>The program ignores color profiles, so photos in a wide color space look duller than they should. The browser converts them.</li>
             <li>Pictures above 16.7 million pixels are reduced in the browser and refused by the program.</li>
             <li>Blood is pre-alpha, and so is what is built with it.</li>
         </ul>
