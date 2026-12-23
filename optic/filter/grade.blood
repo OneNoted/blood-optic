@@ -23,7 +23,10 @@ pub fn Grade.exposed(grade: Grade, stops: f64) -> Grade { Grade { gain: grade.ga
 
 priv fn Grade.tone(grade: Grade, light: f64) -> f64 {
     let v = light * grade.gain
-    std.f64.min(1.0, if grade.contrast == 1.0 { v } else { MIDDLE_GRAY * (v / MIDDLE_GRAY).pow(grade.contrast) })
+    let turned = if grade.contrast == 1.0 { v } else {
+        MIDDLE_GRAY * (v / MIDDLE_GRAY).pow(grade.contrast)
+    }
+    std.f64.min(1.0, turned)
 }
 
 pub fn Grade.apply(grade: Grade, c: Color) -> Color {
