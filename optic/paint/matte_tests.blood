@@ -1,0 +1,55 @@
+namespace optic
+
+test "a mask scales alpha and leaves color alone" {
+    let size = Size { width: 2, height: 1 }
+    let img = Image.filled(size, Color.parse("8547da80")?)?
+    let mask = Image.from_pixels(size, [Color.parse("ff000080")?, Color.parse("ff000000")?])?
+    img.mask(mask, .Alpha)?
+    assert img.at(0, 0) == Color.parse("8547da40")? && img.at(1, 0) == Color.parse("8547da00")?
+    img.extract(.Alpha)
+    assert img.at(0, 0) == Color.parse("404040")?
+}
+
+test "a luma mask counts brightness times alpha" {
+    let size = Size { width: 1, height: 1 }
+    let img = Image.filled(size, Color.parse("ffffff")?)?
+    img.mask(Image.filled(size, Color.parse("ff000080")?)?, .InverseLuma)?
+    assert img.at(0, 0).a == 228
+    assert (try img.mask(Image.filled(Size { width: 2, height: 1 }, CLEAR)?, .Alpha)) is .Err(e) && e is .MaskMismatch { .. }
+}
+
+test "growing and shrinking match a search of the whole neighborhood" {
+    verify.property(seed: 193, trials: 60) { mut t =>
+        let size = Size { width: t.uint_span(1, 13), height: t.uint_span(1, 9) }
+        let radius = t.uint_span(0, 14)
+        let img = any_image(mut t, size) ?? return false
+        for spread in [Spread.Grow, Spread.Shrink] {
+            let actual = img.clone()
+            actual.spread(spread, radius)
+            for y in 0..size.height {
+                for x in 0..size.width {
+                    if actual.at(x, y).a != extreme_around(img, x, y, radius, spread) { return false }
+                }
+            }
+        }
+        true
+    }
+}
+
+priv fn extreme_around(img: Image, x: u64, y: u64, radius: u64, spread: Spread) -> u8 {
+    let best = img.at(x, y).a
+    for j in 0..=2 * radius {
+        for i in 0..=2 * radius {
+            let inside = x + i >= radius && y + j >= radius && x + i - radius < img.size().width && y + j - radius < img.size().height
+            let a = if inside { img.at(x + i - radius, y + j - radius).a } else { 0 }
+            best = if spread is .Grow { std.num.max(best, a) } else { std.num.min(best, a) }
+        }
+    }
+    best
+}
+
+test "a tint keeps the silhouette" {
+    let img = Image.filled(Size { width: 1, height: 1 }, Color.parse("22cc9980")?)?
+    img.tint(Color.parse("ff000080")?)
+    assert img.at(0, 0) == Color.parse("ff000040")?
+}

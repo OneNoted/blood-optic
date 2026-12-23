@@ -1,0 +1,50 @@
+namespace optic
+
+@derive(Eq, Show)
+pub enum Error {
+    BadSize { size: Size }
+    WrongPixelCount { size: Size, pixels: u64 }
+    OutOfRange { what: str, low: f64, high: f64 }
+    NotPositive { what: str }
+    FlatGradient
+    SingularMatrix
+    TooFewPoints
+    PathTooComplex
+    MaskMismatch { image: Size, mask: Size }
+    UnevenCells { sheet: Size, cell: Size }
+    NoSuchCell { index: u64, cells: u64 }
+    TooManyColors
+    Damaged
+    UnknownFormat
+    Unencodable
+}
+
+pub fn Error.message(e: Error) -> str {
+    match e {
+        .BadSize(size) => "invalid image size $size (at most $MAX_SIDE per side and $MAX_PIXELS pixels)",
+        .WrongPixelCount { size, pixels } => "$pixels pixels do not fill an image of $size",
+        .OutOfRange { what, low, high } => "$what must be $low to $high",
+        .NotPositive(what) => "$what must be positive",
+        .FlatGradient => "gradient endpoints are too close",
+        .SingularMatrix => "singular matrix: the transform flattens the image",
+        .TooFewPoints => "a path needs at least three points",
+        .PathTooComplex => "path exceeds $MAX_VERTICES vertices",
+        .MaskMismatch { image, mask } => "a mask of $mask does not fit an image of $image",
+        .UnevenCells { sheet, cell } => "cells of $cell do not divide a sheet of $sheet evenly",
+        .NoSuchCell { index, cells } => "no cell $index in a sheet of $cells",
+        .TooManyColors => "an indexed PNG holds at most 256 distinct RGBA colors",
+        .Damaged => "damaged, or not an image",
+        .UnknownFormat => "a kind of image that Optic does not read",
+        .Unencodable => "the format cannot hold these colors",
+    }
+}
+
+priv fn within(what: str, value: f64, low: f64, high: f64) -> f64 fails { Error } {
+    if !(value >= low && value <= high) { fail .OutOfRange { what: what.clone(), low, high } }
+    value
+}
+
+priv fn positive(what: str, value: f64) -> f64 fails { Error } {
+    if !(value > 0.0) { fail .NotPositive(what.clone()) }
+    value
+}

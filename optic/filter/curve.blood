@@ -1,0 +1,75 @@
+namespace optic
+
+@derive(Copy, Eq, Show, cli.Value)
+pub enum Target { Rgb, Red, Green, Blue, Alpha }
+
+pub struct Curve { priv table: Vec<u8> }
+
+pub fn Curve.parse(text: str) -> Curve fails { cli.ValueError } {
+    let refused = cli.ValueError { text: text.clone(), expected: "2 to 256 rising knots such as 0:0,0.25:0.16,1:1" }
+    let knots: Vec<Point> = []
+    for field in text.split(",") {
+        let pair = field.split_once(":") ?? fail refused
+        let x = Fraction.check(std.num.parse_f64(pair.before) ?? std.f64.NAN) ?? fail refused
+        let y = Fraction.check(std.num.parse_f64(pair.after) ?? std.f64.NAN) ?? fail refused
+        if knots.len() > 0 && x - knots[knots.len() - 1].x < 1e-6 { fail refused }
+        knots.push(Point { x, y })
+    }
+    if knots.len() < 2 || knots.len() > 256 { fail refused }
+    Curve.through(knots)
+}
+
+impl cli.Value for Curve {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } { Curve.parse(texts.pop() ?? "")? }
+    fn choices() -> Vec<str> { [] }
+}
+
+priv fn Curve.through(knots: Vec<Point>) -> Curve {
+    let table: Vec<u8> = Vec.with_capacity(256)
+    let i: u64 = 0
+    for v in 0..256u64 {
+        let x = v.to_f64() / 255.0
+        while i + 1 < knots.len() && knots[i + 1].x < x { i += 1 }
+        let past_an_end = x <= knots[0].x || i + 1 == knots.len()
+        table.push(byte(if past_an_end { knots[i].y } else { hermite(knots, i, x) }))
+    }
+    Curve { table }
+}
+
+priv fn secant(a: Point, b: Point) -> f64 { (b.y - a.y) / (b.x - a.x) }
+
+priv fn tangent(knots: Vec<Point>, i: u64) -> f64 {
+    if i == 0 { return secant(knots[0], knots[1]) }
+    if i + 1 == knots.len() { return secant(knots[i - 1], knots[i]) }
+    let left = secant(knots[i - 1], knots[i])
+    let right = secant(knots[i], knots[i + 1])
+    if left * right <= 0.0 { return 0.0 }
+    let h = knots[i].x - knots[i - 1].x
+    let k = knots[i + 1].x - knots[i].x
+    3.0 * (h + k) / ((h + 2.0 * k) / left + (2.0 * h + k) / right)
+}
+
+priv fn hermite(knots: Vec<Point>, i: u64, x: f64) -> f64 {
+    let a = knots[i]
+    let b = knots[i + 1]
+    let h = b.x - a.x
+    let t = (x - a.x) / h
+    let u = 1.0 - t
+    a.y * u * u * (1.0 + 2.0 * t) + b.y * t * t * (1.0 + 2.0 * u) + h * t * u * (tangent(knots, i) * u - tangent(knots, i + 1) * t)
+}
+
+pub fn Image.curve(mut img: Image, target: Target, curve: Curve) {
+    img.repaint { _, _, c =>
+        let r = curve.table[c.r.to_u64()]
+        let g = curve.table[c.g.to_u64()]
+        let b = curve.table[c.b.to_u64()]
+        match target {
+            .Rgb => Color { r, g, b, a: c.a },
+            .Red => Color { r, ..c },
+            .Green => Color { g, ..c },
+            .Blue => Color { b, ..c },
+            .Alpha => Color { a: curve.table[c.a.to_u64()], ..c },
+        }
+    }
+}

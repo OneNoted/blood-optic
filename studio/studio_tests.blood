@@ -1,0 +1,85 @@
+namespace optic.studio
+
+priv fn grays(values: Vec<u8>) -> Vec<optic.Color> { [optic.Color { r: v, g: v, b: v } for v in values] }
+
+priv fn strip(width: u64) -> optic.Size { optic.Size { width, height: 1 } }
+
+test "developing keeps the untouched side, the mask and alpha" {
+    let source = grays([128, 128, 128, 128])
+    let mask: Vec<u8> = [255, 0, 128, 255]
+    let out = Vec.filled(4, optic.CLEAR)
+    develop(source, mask, mut out, strip(4), Look { grade: optic.Grade.new(1.0, 1.0, 1.0, 0.0)? }, optic.Fraction(0.25))
+    assert out[0].r == 128 && out[1].r == 128 && out[3].r == 176
+    assert out[2].r > 152 && out[2].r < 176 && out[3].a == 255
+}
+
+test "a vignette darkens corners and leaves the center" {
+    let source = Vec.filled(81, optic.Color { r: 128, g: 128, b: 128 })
+    let out = source.clone()
+    let look = Look { grade: optic.Grade.new(0.0, 1.0, 1.0, 0.0)?, vignette: 2.0 }
+    develop(source, Vec.filled(81, 255u8), mut out, optic.Size { width: 9, height: 9 }, look, optic.Fraction(0.0))
+    assert out[40].r == 128 && out[0].r < out[4].r && out[0] == out[80]
+}
+
+test "detail works both ways and skips hidden neighbors" {
+    let source = grays([255, 128, 255])
+    source[0].a = 0
+    let mask: Vec<u8> = [255, 255, 255]
+    let out = Vec.filled(3, optic.CLEAR)
+    sharpen(source, mask, mut out, strip(3), -1.0, optic.Fraction(0.0), optic.Fraction(0.0))
+    assert out[1].r > 128 && out[1].r == out[1].g && out[1].a == 255 && out[0] == source[0]
+    sharpen(source, mask, mut out, strip(3), 1.0, optic.Fraction(0.0), optic.Fraction(0.0))
+    assert out[1].r < 128
+    sharpen(source, mask, mut out, strip(3), 1.0, optic.Fraction(0.5), optic.Fraction(0.0))
+    assert out[1].r == 128
+    sharpen(source, mask, mut out, strip(3), 1.0, optic.Fraction(0.0), optic.Fraction(1.0))
+    assert out[1].r == 128
+}
+
+test "tones are selected with a feather, hidden pixels never" {
+    let source = grays([0, 64, 255, 0])
+    source[3].a = 0
+    let mask = Vec.zeroed_u8(4)
+    select_tones(source, mut mask, Range { low: 0.0, high: 0.125, feather: 0.25 })
+    assert mask[0] == 255 && mask[1] > 120 && mask[1] < 128 && mask[2] == 0 && mask[3] == 0
+}
+
+test "the eyedropper follows perceived difference" {
+    let red = optic.Color.parse("ff0000")?
+    let source = [red, optic.Color.parse("ff000000")?, optic.Color.parse("e61e1e78")?, optic.Color.parse("0000ff")?]
+    let mask = Vec.zeroed_u8(4)
+    select_color(source, mut mask, red, 0.0, 0.15)
+    assert mask[0] == 255 && mask[1] == 0 && mask[2] > 0 && mask[2] < 255 && mask[3] == 0
+}
+
+test "overlapping strokes keep the stronger value" {
+    let size = optic.Size { width: 5, height: 3 }
+    let mask = Vec.zeroed_u8(15)
+    let stroke = Stroke { from: optic.Point { x: -2.0, y: 1.5 }, to: optic.Point { x: 3.5, y: 1.5 }, radius: 1.0, hardness: optic.OPAQUE, opacity: optic.Fraction(0.5), erase: false }
+    stroke.paint(mut mask, size)
+    let once = mask.clone()
+    assert mask[5] == 128 && mask[8] == 128 && mask[0] == 64
+    stroke.paint(mut mask, size)
+    assert mask == once
+    let dot = optic.Point { x: 2.5, y: 1.5 }
+    Stroke { from: dot, to: dot, radius: 0.5, hardness: optic.OPAQUE, opacity: optic.OPAQUE, erase: true }.paint(mut mask, size)
+    assert mask[7] == 0 && mask[6] == 128
+}
+
+test "the overlay tints by the mask and keeps alpha" {
+    let shown = grays([0, 0])
+    shown[1].a = 0
+    show_mask([255, 255], mut shown, optic.OPAQUE)
+    assert shown[0] == MASK_INK && shown[1].a == 0
+}
+
+test "exposure aims the median at middle gray, weighed by alpha" {
+    let source = grays([255, 0])
+    source[1].a = 128
+    let bins: Vec<u32> = Vec.filled(BINS, 7)
+    histogram(source, mut bins)
+    assert bins[255] == 255 && bins[256] == 128 && bins[1023] == 255
+    assert (suggested_exposure(bins) + 2.473931).abs() < 1e-5
+    histogram([optic.CLEAR], mut bins)
+    assert suggested_exposure(bins) == 0.0
+}

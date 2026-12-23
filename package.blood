@@ -1,8 +1,9 @@
 Package {
-    name: "optic"
-    src: "src"
-    entry: "optic.main"
-    ffi: Ffi {
-        symbols: ["grade_rgba", "histogram", "meter", "select_color", "select_range", "show_mask", "stroke", "develop", "detail"]
-    }
+    name: "optic.app"
+    src: "app"
+    entry: "optic.app.main"
+    deps: [
+        Dep { name: "optic" }
+        Dep { name: "image", source: .Blood }
+    ]
 }

@@ -1,0 +1,88 @@
+namespace optic.studio
+
+priv fn frame(source: [optic.Color], mask: [u8], width: u32) -> Option<optic.Size> {
+    if width == 0 || source.len() != mask.len() { return .None }
+    let size = optic.Size { width: width.to_u64(), height: mask.len() / width.to_u64() }
+    if size.is_valid() && size.area() == mask.len() { .Some(size) } else { .None }
+}
+
+@export("optic_develop")
+pub fn export_develop(
+    source: [optic.Color], mask: [u8], mut out: [optic.Color], width: u32,
+    exposure: f64, contrast: f64, saturation: f64, hue: f64,
+    vignette: f64, grain: f64, seed: u32, split: f64,
+) -> bool {
+    let size = frame(source, mask, width) ?? return false
+    let grade = optic.Grade.new(exposure, contrast, saturation, hue) ?? return false
+    if out.len() != source.len() || !(vignette.abs() <= 8.0) { return false }
+    let look = Look { grade, vignette, grain: optic.Fraction.check(grain) ?? return false, seed }
+    develop(source, mask, mut out, size, look, optic.Fraction.check(split) ?? return false)
+    true
+}
+
+@export("optic_sharpen")
+pub fn export_sharpen(
+    source: [optic.Color], mask: [u8], mut out: [optic.Color], width: u32,
+    amount: f64, threshold: f64, split: f64,
+) -> bool {
+    let size = frame(source, mask, width) ?? return false
+    if out.len() != source.len() || !(amount >= -1.0 && amount <= 4.0) { return false }
+    let least = optic.Fraction.check(threshold) ?? return false
+    sharpen(source, mask, mut out, size, amount, least, optic.Fraction.check(split) ?? return false)
+    true
+}
+
+@export("optic_histogram")
+pub fn export_histogram(source: [optic.Color], mut bins: [u32]) -> bool {
+    if bins.len() != BINS || source.len() > optic.MAX_PIXELS { return false }
+    histogram(source, mut bins)
+    true
+}
+
+@export("optic_suggested_exposure")
+pub fn export_suggested_exposure(bins: [u32]) -> f64 {
+    if bins.len() == BINS { suggested_exposure(bins) } else { 0.0 }
+}
+
+@export("optic_select_tones")
+pub fn export_select_tones(source: [optic.Color], mut mask: [u8], low: f64, high: f64, feather: f64) -> bool {
+    if source.len() != mask.len() || !(low <= high && feather >= 0.0) { return false }
+    select_tones(source, mut mask, Range { low, high, feather })
+    true
+}
+
+@export("optic_select_color")
+pub fn export_select_color(source: [optic.Color], mut mask: [u8], index: u32, tolerance: f64, feather: f64) -> bool {
+    let at = index.to_u64()
+    if source.len() != mask.len() || at >= source.len() || source[at].a == 0 { return false }
+    if !(tolerance >= 0.0 && feather >= 0.0) { return false }
+    select_color(source, mut mask, source[at], tolerance, feather)
+    true
+}
+
+@export("optic_show_mask")
+pub fn export_show_mask(mask: [u8], mut out: [optic.Color], strength: f64) -> bool {
+    if out.len() != mask.len() { return false }
+    show_mask(mask, mut out, optic.Fraction.check(strength) ?? return false)
+    true
+}
+
+@export("optic_stroke")
+pub fn export_stroke(
+    mut mask: [u8], width: u32, x0: f64, y0: f64, x1: f64, y1: f64,
+    radius: f64, hardness: f64, opacity: f64, erase: bool,
+) -> bool {
+    if width == 0 || mask.len() % width.to_u64() != 0 { return false }
+    let size = optic.Size { width: width.to_u64(), height: mask.len() / width.to_u64() }
+    if !(radius > 0.0) { return false }
+    let stroke = Stroke {
+        from: optic.Point { x: x0, y: y0 }
+        to: optic.Point { x: x1, y: y1 }
+        radius
+        hardness: optic.Fraction.check(hardness) ?? return false
+        opacity: optic.Fraction.check(opacity) ?? return false
+        erase
+    }
+    stroke.paint(mut mask, size)
+    true
+}

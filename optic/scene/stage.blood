@@ -1,0 +1,103 @@
+namespace optic.scene
+
+pub const MAX_STORED: u64 = 33_554_432
+
+priv struct Group {
+    below: optic.Image
+    paint: optic.Paint
+    blend: optic.Blend
+}
+
+priv struct Shelf {
+    saved: Map<str, optic.Image> = Map.new()
+    forgotten: Set<str> = Set.new()
+}
+
+priv fn Shelf.find(shelf: Shelf, images: Map<str, optic.Image>, name: str) -> view optic.Image from { shelf, images } fails { Problem } {
+    if shelf.saved.get_view_str(name) is .Some(img) { return img }
+    if shelf.forgotten.contains(name) { fail .UnknownImage(name.clone()) }
+    images.get_view_str(name) ?? fail .UnknownImage(name.clone())
+}
+
+pub struct Stage {
+    pub canvas: optic.Image
+    priv paint: optic.Paint = optic.Paint {}
+    priv groups: Vec<Group> = []
+    priv shelf: Shelf = Shelf {}
+}
+
+pub fn Stage.open(canvas: Canvas) -> Stage fails { Problem } {
+    Stage { canvas: raster(try optic.Image.filled(canvas.size, canvas.color))? }
+}
+
+priv fn Stage.check_room(stage: Stage, images: Map<str, optic.Image>) fails { Problem } {
+    let kept = (stage.groups.len() + 2) * stage.canvas.size().area()
+    for img in images.values_view() { kept += img.size().area() }
+    for img in stage.shelf.saved.values_view() { kept += img.size().area() }
+    if kept > MAX_STORED { fail .TooManyPixels }
+}
+
+pub fn Stage.run(mut stage: Stage, command: Command, images: Map<str, optic.Image>) fails { Problem } {
+    let blend = stage.paint.blend
+    let size = stage.canvas.size()
+    match command {
+        .Fill(color) => stage.paint.brush = .Solid(color),
+        .Linear { from, to, stops } => {
+            stage.paint.brush = raster(try optic.Brush.between(from, to, stops.clone(), blend.space))?
+        },
+        .Radial { center, radius, stops } => {
+            stage.paint.brush = raster(try optic.Brush.around(center, radius, stops.clone(), blend.space))?
+        },
+        .Opacity(opacity) => stage.paint.blend.opacity = opacity,
+        .Mode(mode) => stage.paint.blend.mode = mode,
+        .Space(space) => stage.paint.blend.space = space,
+        .Draw(shape) => stage.canvas.draw(shape, stage.paint),
+        .Begin { mode, opacity } => {
+            stage.check_room(images)?
+            let blank = raster(try optic.Image.filled(size, optic.CLEAR))?
+            let below = std.mem.replace(mut stage.canvas, move blank)
+            let paint = stage.paint.clone()
+            stage.paint.blend = optic.Blend { space: blend.space }
+            stage.groups.push(Group { below, paint, blend: optic.Blend { mode, opacity, space: blend.space } })
+        },
+        .End => {
+            let group = stage.groups.pop() ?? fail .EndWithoutBegin
+            group.below.composite(stage.canvas, 0, 0, group.blend)
+            stage.canvas = move group.below
+            stage.paint = move group.paint
+        },
+        .Clear(color) => stage.canvas = raster(try optic.Image.filled(size, color))?,
+        .Snapshot(name) => {
+            if (try stage.shelf.find(images, name)).is_ok() { fail .DuplicateImage(name.clone()) }
+            stage.check_room(images)?
+            stage.shelf.saved.insert(name.clone(), stage.canvas.clone())
+        },
+        .Forget(name) => {
+            let _ = stage.shelf.find(images, name)?
+            if stage.shelf.saved.remove(name) is .None { let _ = stage.shelf.forgotten.insert(name.clone()) }
+        },
+        .Stamp { name, x, y } => stage.canvas.composite(stage.shelf.find(images, name)?, x, y, blend),
+        .Sprite { name, cell, index, x, y } => {
+            let img = raster(try stage.shelf.find(images, name)?.cell(cell, index))?
+            stage.canvas.composite(img, x, y, blend)
+        },
+        .Place { name, fit, filter } => {
+            let img = raster(try stage.shelf.find(images, name)?.resize(size, fit, filter, blend.space))?
+            stage.canvas.composite(img, 0, 0, blend)
+        },
+        .Warp { name, matrix, sampling } => {
+            let img = raster(try stage.shelf.find(images, name)?.warp(size, matrix, sampling, blend.space))?
+            stage.canvas.composite(img, 0, 0, blend)
+        },
+        .Matte { name, matte } => raster(try stage.canvas.mask(stage.shelf.find(images, name)?, matte))?,
+        .Spread { spread, radius } => stage.canvas.spread(spread, radius),
+        .Tint(color) => stage.canvas.tint(color),
+        .Blur { sigma, edge } => stage.canvas = raster(try stage.canvas.blur(sigma, edge, blend.space))?,
+        .Shadow(shadow) => raster(try stage.canvas.shadow(shadow, blend.space))?,
+        .Grade(grade) => stage.canvas.grade(grade),
+        .Curve { target, curve } => stage.canvas.curve(target, curve),
+        .Texture { noise, stops } => stage.canvas.texture(noise, stops, blend),
+        .Halftone(screen) => stage.canvas.halftone(screen, blend.space),
+        .Grain { seed, strength } => stage.canvas.grain(seed, strength),
+    }
+}

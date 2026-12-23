@@ -1,0 +1,175 @@
+namespace optic.app
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let command = try { cli.parse<Command>(std.os.args())? } catch { usage => return cli.report(usage) }
+    try {
+        run(command)?
+        0
+    } catch {
+        failure => {
+            std.sys.Stdio.eprintln("optic: ${failure.message()}")
+            1
+        },
+    }
+}
+
+pub enum Failure {
+    Io { error: std.sys.IoError }
+    NotText { path: str }
+    Image { path: str, error: optic.Error }
+    OnlyPng { what: str }
+    Scene { path: str, error: optic.scene.Error }
+    Raster { error: optic.Error }
+    NameTwice { name: str }
+}
+
+pub fn Failure.message(failure: Failure) -> str {
+    match failure {
+        .Io(error) => "${error.path}: ${error.kind}",
+        .NotText(path) => "$path: not UTF-8 text",
+        .Image { path, error } => "$path: ${error.message()}",
+        .OnlyPng(what) => "$what needs an output that ends in .png",
+        .Scene { path, error } => "$path: ${error.message()}",
+        .Raster(error) => error.message(),
+        .NameTwice(name) => "two images are named $name",
+    }
+}
+
+pub fn run(command: Command) needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
+    match command {
+        .Render { scene, output, images, frame } => {
+            let script = load_scene(scene)?
+            save(output, drawn(scene, try script.render(frame, load_images(images)?))?)?
+        },
+        .Animate { scene, output, images } => {
+            if !(output.format is .Png) { fail .OnlyPng("an animation") }
+            let script = load_scene(scene)?
+            write(output.path, drawn(scene, try script.animate(load_images(images)?))?)?
+        },
+        .Sheet { scene, output, images, columns } => {
+            let script = load_scene(scene)?
+            save(output, drawn(scene, try script.sheet(columns, load_images(images)?))?)?
+        },
+        .Syntax => print(optic.scene.syntax())?,
+        .Info(input) => print(describe(input)?)?,
+        .Convert { input, output, layout } => {
+            let img = load(input)?
+            if layout is .Truecolor { return save(output, img)? }
+            if !(output.format is .Png) { fail .OnlyPng("--layout") }
+            write(output.path, if layout is .Indexed { raster(try optic.png.encode_indexed(img))? } else { optic.png.encode_interlaced(img) })?
+        },
+        .Resize { input, size, output, fit, filter, space } => {
+            save(output, raster(try load(input)?.resize(size, fit, filter, space))?)?
+        },
+        .Rotate { input, degrees, output, sampling, space } => {
+            save(output, raster(try load(input)?.rotate(degrees, sampling, space))?)?
+        },
+        .Warp { input, size, matrix, output, sampling, space } => {
+            save(output, raster(try load(input)?.warp(size, matrix, sampling, space))?)?
+        },
+        .Over { base, top, output, x, y, opacity, mode, space } => {
+            let img = load(base)?
+            img.composite(load(top)?, x, y, optic.Blend { mode, opacity, space })
+            save(output, img)?
+        },
+        .Mask { input, mask, output, by } => {
+            let img = load(input)?
+            raster(try img.mask(load(mask)?, by))?
+            save(output, img)?
+        },
+        .Extract { input, channel, output } => {
+            let img = load(input)?
+            img.extract(channel)
+            save(output, img)?
+        },
+        .Solid { size, color, output } => save(output, raster(try optic.Image.filled(size, color))?)?,
+        .Gradient { size, stops, output, angle, center, radius, space } => {
+            let img = raster(try optic.Image.filled(size, optic.CLEAR))?
+            let brush = if center is .Some(at) && radius is .Some(r) {
+                raster(try optic.Brush.around(at, r, stops.clone(), space))?
+            } else {
+                optic.Brush.across(size, angle, stops.clone(), space)
+            }
+            img.repaint { x, y, _ => brush.at(x, y) }
+            save(output, img)?
+        },
+    }
+}
+
+priv fn raster<T>(move result: Result<T, optic.Error>) -> T fails { Failure } {
+    match move result {
+        .Ok(value) => value,
+        .Err(error) => fail .Raster(error),
+    }
+}
+
+priv fn drawn<T>(path: str, move result: Result<T, optic.scene.Error>) -> T fails { Failure } {
+    match move result {
+        .Ok(value) => value,
+        .Err(error) => fail .Scene { path: path.clone(), error },
+    }
+}
+
+priv fn print(text: str) needs { std.sys.Stdio } fails { Failure } {
+    try { std.sys.Stdio.write_out(text)? } catch { error => fail .Io(error) }
+}
+
+priv fn read(path: str) -> Vec<u8> needs { std.sys.Fs } fails { Failure } {
+    try { std.sys.Fs.read(path)? } catch { error => fail .Io(error) }
+}
+
+priv fn write(path: str, move bytes: Vec<u8>) needs { std.sys.Fs } fails { Failure } {
+    try { std.sys.Fs.write(path, bytes)? } catch { error => fail .Io(error) }
+}
+
+priv const MAX_SCENE_BYTES: u64 = 16_777_216
+
+priv fn load_scene(path: str) -> optic.scene.Scene needs { std.sys.Fs, std.sys.Stdio } fails { Failure } {
+    let bytes = if path == "-" {
+        try { std.sys.Stdio.read_all_bytes(MAX_SCENE_BYTES)?.into_vec() } catch { error => fail .Io(error) }
+    } else {
+        read(path)?
+    }
+    let source = bytes.into_str() ?? fail .NotText(path.clone())
+    drawn(path, try optic.scene.Scene.parse(source))?
+}
+
+priv fn load(path: str) -> optic.Image needs { std.sys.Fs } fails { Failure } {
+    let bytes = read(path)?
+    try { optic.Image.decode(bytes)? } catch { error => fail .Image { path: path.clone(), error } }
+}
+
+priv fn load_images(images: Images) -> Map<str, optic.Image> needs { std.sys.Fs } fails { Failure } {
+    let out: Map<str, optic.Image> = Map.new()
+    for binding in images.image {
+        if out.contains(binding.name) { fail .NameTwice(binding.name.clone()) }
+        out.insert(binding.name.clone(), load(binding.path)?)
+    }
+    out
+}
+
+priv fn save(output: Output, img: optic.Image) needs { std.sys.Fs } fails { Failure } {
+    let bytes = try { img.encode(output.format)? } catch { error => fail .Image { path: output.path.clone(), error } }
+    write(output.path, bytes)?
+}
+
+priv fn describe(path: str) -> str needs { std.sys.Fs } fails { Failure } {
+    let bytes = read(path)?
+    let img = try { optic.Image.decode(bytes)? } catch { error => fail .Image { path: path.clone(), error } }
+    let header = image.inspect(bytes, image.Caps {}) ?? fail .Image { path: path.clone(), error: .Damaged }
+    let clear: u64 = 0
+    let partial: u64 = 0
+    for c in img.pixels() {
+        if c.a == 0 { clear += 1 } else if c.a < 255 { partial += 1 }
+    }
+    let visible = if img.visible() is .Some(r) { "${r.size()} at ${r.left},${r.top}" } else { "nothing" }
+    """
+        format       ${header.format}
+        size         ${img.size()}
+        channels     ${header.channels}
+        transparent  $clear pixels
+        partial      $partial pixels
+        visible      $visible
+
+        """
+}

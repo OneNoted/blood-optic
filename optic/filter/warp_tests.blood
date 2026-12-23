@@ -1,0 +1,40 @@
+namespace optic
+
+test "quarter turns permute pixels exactly" {
+    verify.property(seed: 90, trials: 40) { mut t =>
+        let size = Size { width: t.uint_span(1, 9), height: t.uint_span(1, 9) }
+        let img = any_image(mut t, size) ?? return false
+        let turned = img.rotate(450.0, .Nearest, .Linear) ?? return false
+        for y in 0..size.height {
+            for x in 0..size.width { if turned.at(size.height - 1 - y, x) != img.at(x, y) { return false } }
+        }
+        let half = img.rotate(180.0, .Nearest, .Linear) ?? return false
+        let back = turned.rotate(-90.0, .Nearest, .Linear) ?? return false
+        let twice = turned.rotate(90.0, .Nearest, .Linear) ?? return false
+        back == img && twice == half
+    }
+}
+
+test "a diagonal turn grows the canvas around the center" {
+    let pink = Color.parse("ffaaaa")?
+    let turned = Image.filled(Size { width: 3, height: 3 }, pink)?.rotate(45.0, .Bilinear, .Linear)?
+    assert turned.size() == Size { width: 5, height: 5 }
+    assert turned.at(2, 2) == pink && turned.at(0, 0) == CLEAR
+}
+
+test "a matrix can mirror and shift by half a pixel" {
+    let img = row_of(["ff0000", "0000ff"])?
+    let mirrored = img.warp(Size { width: 3, height: 1 }, Matrix.parse("-1,0,0,1,2.5,0")?, .Bilinear, .Srgb)?
+    assert mirrored == row_of(["0000ff80", "800080", "ff000080"])?
+}
+
+test "coordinates far outside the image are clear" {
+    let img = Image.filled(Size { width: 2, height: 1 }, Color.parse("abcdef")?)?
+    let far = Matrix.parse("1000000,0,0,0.000000000001,0,-1000000")?
+    assert img.warp(Size { width: 3, height: 2 }, far, .Nearest, .Linear)?.at(1, 1) == CLEAR
+}
+
+test "a matrix that flattens the image is refused" {
+    assert (try Matrix.parse("1,2,3,6,0,0")?.inverse()) is .Err(e) && e is .SingularMatrix
+    for text in ["1,2,3", "1,0,0,1,0,inf", "1,0,0,1,0,x", "1,0,0,1,0,2000000"] { assert (try Matrix.parse(text)).is_err() }
+}

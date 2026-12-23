@@ -1,0 +1,13 @@
+namespace optic
+
+test "Oklab matches its published value for sRGB red and converts back" {
+    let red = Rgb { r: 1.0, g: 0.0, b: 0.0 }
+    let lab = red.lab()
+    assert (lab.light - 0.627955).abs() < 1e-6 && (lab.a - 0.224863).abs() < 1e-6 && (lab.b - 0.125846).abs() < 1e-6
+    assert lab.rgb().is_displayable()
+}
+
+test "colors out of gamut lose chroma and keep lightness" {
+    let mapped = Lab { light: 0.55, a: 0.81, b: 0.2 }.displayable()
+    assert mapped.is_displayable() && (mapped.lab().light - 0.55).abs() < 1e-5
+}

@@ -1,0 +1,37 @@
+namespace optic
+
+test "a neutral grade changes nothing" {
+    let neutral = Grade.new(0.0, 1.0, 1.0, 0.0)?
+    verify.property(seed: 452, trials: 300) { mut t =>
+        let c = any_color(mut t)
+        neutral.apply(c) == c
+    }
+}
+
+test "exposure and contrast pivot around middle gray in linear light" {
+    let grade = Grade.new(1.25, 1.2, 1.0, 0.0)?
+    verify.property(seed: 453, trials: 1000) { mut t =>
+        let c = any_color(mut t)
+        let toned = [
+            Space.Linear.encode(0.18 * (Space.Linear.decode(v) * 1.25f64.exp2() / 0.18).pow(1.2))
+            for v in [c.r, c.g, c.b]
+        ]
+        !differ_by(grade.apply(c), Color { r: toned[0], g: toned[1], b: toned[2], a: c.a }, 1)
+    }
+}
+
+test "removing saturation leaves the Oklab lightness as gray" {
+    let mono = Grade.new(0.0, 1.0, 0.0, 0.0)?
+    verify.property(seed: 454, trials: 1000) { mut t =>
+        let c = any_color(mut t)
+        let gray = Space.Linear.encode(cube(c.rgb().lab().light))
+        !differ_by(mono.apply(c), Color { r: gray, g: gray, b: gray, a: c.a }, 1)
+    }
+}
+
+test "a grade keeps grays gray and leaves alpha alone" {
+    assert Grade.new(1.0, 1.0, 4.0, 120.0)?.apply(Color.parse("80808037")?) == Color.parse("b0b0b037")?
+    for refused in [try Grade.new(17.0, 1.0, 1.0, 0.0), try Grade.new(0.0, 0.0, 1.0, 0.0), try Grade.new(0.0, 1.0, -1.0, 0.0), try Grade.new(0.0, 1.0, 1.0, 900.0)] {
+        assert refused is .Err(e) && e is .OutOfRange { .. }
+    }
+}

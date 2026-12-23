@@ -1,0 +1,38 @@
+namespace optic.studio.bundle
+
+@derive(cli.Command)
+@cli.Command(name: "bundle", about: "Put the darkroom page, its WebAssembly module and its samples into one HTML file")
+priv struct Bundle {
+    @cli.Command(positional: true, help: "Module built from optic.studio")
+    module: str
+    @cli.Command(positional: true, help: "HTML file to write")
+    output: str
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let bundle = try { cli.parse<Bundle>(std.os.args())? } catch { usage => return cli.report(usage) }
+    try {
+        std.sys.write_text(bundle.output, page(bundle.module)?)?
+        0
+    } catch {
+        std.sys.IoError { path, kind } => {
+            std.sys.Stdio.eprintln("$path: $kind")
+            1
+        },
+        std.Malformed { .. } => {
+            std.sys.Stdio.eprintln("the page sources are not UTF-8 text")
+            1
+        },
+    }
+}
+
+pub fn page(module: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let html = std.sys.Fs.read_text("studio/index.html")?
+    for name in ["studio.css", "engine.js", "studio.js"] {
+        html = html.replace("{{$name}}", std.sys.Fs.read_text("studio/$name")?)
+    }
+    for (name, path) in [("wasm", module.clone()), ("relay", "docs/relay.png"), ("point", "docs/point.png")] {
+        html = html.replace("{{$name}}", std.enc.base64_str(std.sys.Fs.read(path)?, .Standard))
+    }
+    html
+}

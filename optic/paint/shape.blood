@@ -1,0 +1,123 @@
+namespace optic
+
+pub enum Shape {
+    Rect { from: Point, to: Point }
+    Disc { center: Point, radius: f64 }
+    Ring { center: Point, outer: f64, inner: f64 }
+    Line { from: Point, to: Point, radius: f64 }
+    RoundRect { center: Point, reach: Point, radius: f64 }
+    Polygon { points: Vec<Point> }
+}
+
+pub fn Shape.rect(corner: Point, width: f64, height: f64) -> Shape fails { Error } {
+    let extent = Point { x: positive("rectangle width", width)?, y: positive("rectangle height", height)? }
+    .Rect { from: corner, to: corner.plus(extent) }
+}
+
+pub fn Shape.disc(center: Point, radius: f64) -> Shape fails { Error } {
+    .Disc { center, radius: positive("circle radius", radius)? }
+}
+
+pub fn Shape.ring(center: Point, radius: f64, width: f64) -> Shape fails { Error } {
+    let outer = positive("ring radius", radius)?
+    let inner = outer - positive("ring width", width)?
+    if inner > 0.0 { .Ring { center, outer, inner } } else { .Disc { center, radius: outer } }
+}
+
+pub fn Shape.line(from: Point, to: Point, width: f64) -> Shape fails { Error } {
+    .Line { from, to, radius: positive("line width", width)? / 2.0 }
+}
+
+pub fn Shape.round_rect(corner: Point, width: f64, height: f64, radius: f64) -> Shape fails { Error } {
+    let half = Point { x: positive("rectangle width", width)? * 0.5, y: positive("rectangle height", height)? * 0.5 }
+    let round = std.f64.min(positive("corner radius", radius)?, std.f64.min(half.x, half.y))
+    .RoundRect { center: corner.plus(half), reach: Point { x: half.x - round, y: half.y - round }, radius: round }
+}
+
+pub fn Shape.polygon(move points: Vec<Point>) -> Shape fails { Error } {
+    if points.len() < 3 { fail .TooFewPoints }
+    .Polygon(points)
+}
+
+priv fn Shape.extent(shape: Shape) -> (Point, Point) {
+    match shape {
+        .Rect { from, to } => (from, to),
+        .Disc { center, radius } => around(center, center, radius),
+        .Ring { center, outer, .. } => around(center, center, outer),
+        .Line { from, to, radius } => around(from, to, radius),
+        .RoundRect { center, reach, radius } => around(center.minus(reach), center.plus(reach), radius),
+        .Polygon(points) => {
+            let box = (points[0], points[0])
+            for p in points { box = around(low(box.0, p), high(box.1, p), 0.0) }
+            box
+        },
+    }
+}
+
+priv fn low(p: Point, q: Point) -> Point { Point { x: std.f64.min(p.x, q.x), y: std.f64.min(p.y, q.y) } }
+
+priv fn high(p: Point, q: Point) -> Point { Point { x: std.f64.max(p.x, q.x), y: std.f64.max(p.y, q.y) } }
+
+priv fn around(p: Point, q: Point, margin: f64) -> (Point, Point) {
+    let edge = Point { x: margin, y: margin }
+    (low(p, q).minus(edge), high(p, q).plus(edge))
+}
+
+priv fn Shape.distance(shape: Shape, p: Point) -> f64 {
+    match shape {
+        .Disc { center, radius } => p.minus(center).length() - radius,
+        .Ring { center, outer, inner } => {
+            let d = p.minus(center).length()
+            std.f64.max(d - outer, inner - d)
+        },
+        .Line { from, to, radius } => p.distance_to_line(from, to) - radius,
+        .RoundRect { center, reach, radius } => {
+            let d = p.minus(center)
+            let corner = Point { x: std.f64.max(d.x.abs() - reach.x, 0.0), y: std.f64.max(d.y.abs() - reach.y, 0.0) }
+            corner.length() - radius
+        },
+        .Rect { .. } | .Polygon { .. } => std.f64.INFINITY,
+    }
+}
+
+priv const HALF_DIAGONAL: f64 = 0.708
+
+priv fn Shape.coverage(shape: Shape, x: u64, y: u64) -> f64 {
+    if shape is .Rect { from, to } { return covered(from.x, to.x, x) * covered(from.y, to.y, y) }
+    let distance = shape.distance(Point { x: x.to_f64() + 0.5, y: y.to_f64() + 0.5 })
+    if distance > HALF_DIAGONAL { return 0.0 }
+    if distance < -HALF_DIAGONAL { return 1.0 }
+    supersample(x, y) { p => shape.distance(p) <= 0.0 }
+}
+
+priv fn covered(from: f64, to: f64, cell: u64) -> f64 {
+    let start = cell.to_f64()
+    std.f64.min(to - start, 1.0) - std.f64.max(from - start, 0.0)
+}
+
+@inline
+priv fn supersample(x: u64, y: u64, inside: Point -> bool) -> f64 {
+    let hits: f64 = 0.0
+    for j in 0..4u64 {
+        for i in 0..4u64 {
+            let p = Point { x: x.to_f64() + (i.to_f64() + 0.5) * 0.25, y: y.to_f64() + (j.to_f64() + 0.5) * 0.25 }
+            if inside(p) { hits += 1.0 }
+        }
+    }
+    hits / 16.0
+}
+
+priv fn pixels_between(from: f64, to: f64, limit: u64) -> (u64, u64) {
+    let end = limit.to_f64()
+    (std.f64.clamp(from, 0.0, end).to_u64(), std.f64.clamp(to.ceil(), 0.0, end).to_u64())
+}
+
+pub fn Image.draw(mut img: Image, shape: Shape, paint: Paint) {
+    let (from, to) = shape.extent()
+    let xs = pixels_between(from.x, to.x, img.size.width)
+    let ys = pixels_between(from.y, to.y, img.size.height)
+    if shape is .Polygon(points) { return fill_polygon(mut img, points, xs, ys, paint) }
+    for y in ys.0..ys.1 {
+        for x in xs.0..xs.1 { dab(mut img, x, y, paint, shape.coverage(x, y)) }
+    }
+}

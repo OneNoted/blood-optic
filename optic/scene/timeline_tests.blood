@@ -1,0 +1,76 @@
+namespace optic.scene
+
+priv fn frame(source: str, index: u64) -> optic.Image fails { Error } { Scene.parse(source)?.render(index, Map.new())? }
+
+priv fn word(line: str, frame: u64) -> str fails { Problem } { Track.parse(line.split_whitespace(), 24)?.1.word(frame) }
+
+test "a number moves between its keys and rests outside them" {
+    let source = "timeline 12 6 0\ntrack x linear 1:0,4:3\ncanvas 4 1 00000000\nrect @x 0 1 1"
+    assert frame(source, 0)?.at(0, 0).a == 255 && frame(source, 3)?.at(2, 0).a == 255 && frame(source, 5)?.at(3, 0).a == 255
+}
+
+test "easings decide how a number travels" {
+    assert word("track a hold 0:0,4:1", 3)? == "0.0" && word("track a hold 0:0,4:1", 4)? == "1.0"
+    assert word("track a linear 0:0,8:1", 2)? == "0.25" && word("track a smooth 0:0,8:1", 4)? == "0.5"
+    assert std.num.parse_f64(word("track a smooth 0:0,8:1", 1)?)? < 0.125
+}
+
+test "an index rounds to whole numbers, halves up" {
+    assert word("index a linear 0:0,2:1", 1)? == "1" && word("index a linear 0:-1,2:0", 1)? == "0" && word("index a linear 0:-9,4:-8", 1)? == "-9"
+}
+
+test "a palette fades in its own space and by its alpha" {
+    assert word("palette p smooth linear 0:000000,2:ffffff", 1)? == "bcbcbcff"
+    assert word("palette p smooth srgb 0:000000,2:ffffff", 1)? == "808080ff"
+    assert word("palette p linear linear 0:ff00ff00,2:00ffee", 1)? == "00ffee80"
+}
+
+test "tracks are checked before anything is drawn" {
+    assert refusal("timeline 12 5 1\ncanvas 3 2 000000\ncircle @x 0 1") == "line 3: unknown track: x"
+    assert refusal("timeline 12 5 1\ntrack x linear 0:1\ntrack x linear 0:2\ncanvas 3 2 000000") == "line 3: duplicate track: x"
+    assert refusal("timeline 12 5 1\ntrack x linear 3:1,2:4\ncanvas 3 2 000000") == "line 2: expected keys in order, up to frame 5, found '2:4'"
+    assert refusal("track x linear 0:1\ncanvas 1 1 000000") == "line 1: timeline must be the first command, and appear once"
+    assert refusal("timeline 0 5 1\ncanvas 1 1 000000") == "line 1: expected 1 to 120 frames per second, found '0'"
+}
+
+test "a value that only one frame gets wrong names the frame" {
+    let scene = Scene.parse("timeline 12 5 1\ntrack r linear 0:4,4:-4\ncanvas 3 2 000000\ncircle 1 1 @r")?
+    assert (try scene.render(1, Map.new())).is_ok()
+    assert (try scene.render(3, Map.new())) is .Err(e) && e.message() == "frame 3, line 4: circle radius must be positive"
+    assert (try scene.render(5, Map.new())) is .Err(e) && e.message() == "the last frame is 4"
+}
+
+test "the first frame of an animation is a still PNG" {
+    let bytes = Scene.parse("timeline 17 4 5\npalette p linear srgb 0:abcdef,4:000000\ncanvas 3 2 @p")?.animate(Map.new())?
+    assert hex(optic.Image.decode(bytes)?, 1, 1) == "abcdefff"
+}
+
+test "frames that stand still cost next to nothing" {
+    let still = Scene.parse("timeline 24 1 0\ncanvas 40 30 4477aa")?.animate(Map.new())?
+    let held = Scene.parse("timeline 24 100 0\ncanvas 40 30 4477aa")?.animate(Map.new())?
+    assert held.len() < still.len() + 100 * 80
+    assert (try Scene.parse("canvas 1 1 000000")?.animate(Map.new())) is .Err(e) && e.problem is .NoTimeline
+}
+
+test "the canvas keeps its size" {
+    let scene = Scene.parse("timeline 24 3 0\nindex w linear 0:4,2:6\ncanvas @w 2 000000")?
+    assert (try scene.animate(Map.new())) is .Err(e) && e.message() == "frame 1, line 3: the canvas must keep its size across frames"
+}
+
+test "a sheet lays frames in rows and keeps hidden color" {
+    let scene = Scene.parse("timeline 12 3 0\npalette p linear srgb 0:abcdef00,1:334455,2:778899\ncanvas 3 2 @p")?
+    let sheet = scene.sheet(2, Map.new())?
+    assert sheet.size() == optic.Size { width: 6, height: 4 }
+    assert hex(sheet, 0, 0) == "abcdef00" && hex(sheet, 3, 1) == "334455ff" && hex(sheet, 2, 2) == "778899ff" && hex(sheet, 5, 3) == "00000000"
+    for columns in [0u64, 4] { assert (try scene.sheet(columns, Map.new())) is .Err(e) && e.message() == "expected 1 to 3 columns" }
+}
+
+test "a sheet can be cut into sprites again" {
+    let tiles = Scene.parse("timeline 12 3 0\npalette p linear srgb 0:0000ff,1:334455,2:778899\ncanvas 3 2 @p")?.sheet(2, Map.new())?
+    let images: Map<str, optic.Image> = Map.new()
+    images.insert("tiles", tiles)
+    let scene = Scene.parse("timeline 24 6 1\nindex cel linear 0:0,5:2\nindex x linear 0:-1,5:4\ncanvas 5 2 00000000\nsprite tiles 3 2 @cel @x 0")?
+    assert hex(scene.render(0, images)?, 0, 1) == "0000ffff"
+    assert hex(scene.render(2, images)?, 1, 1) == "334455ff"
+    assert hex(scene.render(5, images)?, 4, 1) == "778899ff"
+}

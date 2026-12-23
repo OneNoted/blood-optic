@@ -1,0 +1,6 @@
+Package {
+    name: "optic.studio"
+    src: "."
+    deps: [Dep { name: "optic" }]
+    ffi: Ffi { symbols: ["optic_*"] }
+}

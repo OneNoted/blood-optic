@@ -1,0 +1,87 @@
+namespace optic
+
+priv fn at(x: f64, y: f64) -> Point { Point { x, y } }
+
+priv fn inked(size: Size, shape: Shape) -> Image fails { Error } {
+    let img = Image.filled(size, CLEAR)?
+    img.draw(shape, Paint {})
+    img
+}
+
+priv fn area(img: Image) -> f64 {
+    let sum = 0.0
+    for c in img.pixels() { sum += unit(c.a) }
+    sum
+}
+
+test "shapes cover their analytic area" {
+    let size = Size { width: 100, height: 90 }
+    let quadratic = Path.start(at(0.0, 0.0))
+    quadratic.quadratic_to(at(45.0, 90.0), at(90.0, 0.0))?
+    let cubic = Path.start(at(0.0, 0.0))
+    cubic.cubic_to(at(0.0, 80.0), at(80.0, 80.0), at(80.0, 0.0))?
+    let cases: Vec<(Shape, f64)> = [
+        (Shape.rect(at(3.25, 4.5), 60.5, 41.75)?, 60.5 * 41.75),
+        (Shape.disc(at(48.13, 50.03), 31.7)?, std.f64.PI * 31.7 * 31.7),
+        (Shape.ring(at(49.0, 50.0), 31.0, 6.0)?, std.f64.PI * (31.0 * 31.0 - 25.0 * 25.0)),
+        (Shape.round_rect(at(5.0, 5.0), 80.0, 67.0, 11.0)?, 80.0 * 67.0 - (4.0 - std.f64.PI) * 121.0),
+        (Shape.line(at(81.0, 53.0), at(12.0, 14.0), 9.0)?, std.f64.hypot(69.0, 39.0) * 9.0 + std.f64.PI * 4.5 * 4.5),
+        (Shape.polygon([at(0.0, 0.0), at(73.0, 0.0), at(46.0, 58.0)])?, 73.0 * 58.0 / 2.0),
+        (quadratic.close()?, 90.0 * 90.0 / 3.0),
+        (cubic.close()?, 80.0 * 80.0 * 3.0 / 5.0),
+    ]
+    for (shape, expected) in cases { assert (area(inked(size, shape)?) / expected - 1.0).abs() < 0.005 }
+}
+
+test "rectangles cover exact fractions of a pixel" {
+    let img = inked(Size { width: 2, height: 2 }, Shape.rect(at(0.5, 0.25), 1.0, 1.0)?)?
+    assert img.at(0, 0).a == 96 && img.at(1, 1).a == 32
+}
+
+test "a disc is symmetric and soft at its edge" {
+    let img = inked(Size { width: 6, height: 6 }, Shape.disc(at(3.0, 3.0), 2.4)?)?
+    assert img.at(0, 2).a > 0 && img.at(0, 2).a < 255
+    for i in 0..6u64 { assert img.at(i, 2) == img.at(5 - i, 3) }
+}
+
+test "rings are hollow and lines are clipped" {
+    let size = Size { width: 8, height: 8 }
+    let img = inked(size, Shape.ring(at(4.0, 4.0), 3.0, 1.0)?)?
+    img.draw(Shape.line(at(9.0, 0.5), at(-2.0, 0.5), 1.0)?, Paint {})
+    assert img.at(4, 4).a == 0 && img.at(0, 0).a == 255 && img.at(7, 0).a == 255
+    let pill = inked(Size { width: 8, height: 4 }, Shape.round_rect(at(0.0, 0.0), 8.0, 4.0, 20.0)?)?
+    assert pill.at(0, 0).a < 255 && pill.at(3, 1).a == 255
+}
+
+test "polygons fill by the even-odd rule" {
+    let size = Size { width: 4, height: 4 }
+    let corners: Vec<Point> = [
+        at(-3.0, -1.0), at(4.0, -1.0), at(4.0, 4.0), at(3.0, 4.0), at(3.0, 2.0), at(1.0, 2.0), at(1.0, 4.0), at(-3.0, 4.0),
+    ]
+    let notched = inked(size, Shape.polygon(corners)?)?
+    assert notched.at(0, 3).a == 255 && notched.at(2, 3).a == 0 && notched.at(2, 1).a == 255 && notched.at(3, 3).a == 255
+    let bow = inked(size, Shape.polygon([at(4.0, 0.0), at(0.0, 4.0), at(4.0, 4.0), at(0.0, 0.0)])?)?
+    assert bow.at(1, 1).a == 128 && bow.at(1, 3).a == 255 && bow.at(3, 2).a == 0
+}
+
+test "a quadratic curve equals its cubic form" {
+    let quadratic = Path.start(at(0.0, 0.0))
+    quadratic.quadratic_to(at(6.0, 12.0), at(12.0, 0.0))?
+    let cubic = Path.start(at(0.0, 0.0))
+    cubic.cubic_to(at(4.0, 8.0), at(8.0, 8.0), at(12.0, 0.0))?
+    assert quadratic.points.len() > 4 && quadratic.points == cubic.points
+}
+
+test "shapes refuse sizes that cannot be drawn" {
+    let corner = at(0.0, 0.0)
+    for result in [try Shape.rect(corner, 0.0, 4.0), try Shape.disc(corner, -1.0), try Shape.ring(corner, 4.0, 0.0), try Shape.line(corner, corner, 0.0)] {
+        assert result is .Err(e) && e is .NotPositive(_)
+    }
+    assert (try Shape.polygon([corner, corner])) is .Err(e) && e is .TooFewPoints
+}
+
+test "a path stops growing at its limit" {
+    let path = Path.start(at(0.0, 0.0))
+    for i in 1..MAX_VERTICES { path.line_to(at(i.to_f64(), 0.0))? }
+    assert (try path.line_to(at(0.0, 0.0))) is .Err(e) && e is .PathTooComplex
+}

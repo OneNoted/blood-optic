@@ -1,0 +1,57 @@
+namespace optic
+
+test "image sizes stay within the limits" {
+    let refused = [Size { width: 0, height: 1 }, Size { width: MAX_SIDE + 1, height: 1 }, Size { width: 5000, height: 5000 }]
+    for size in refused {
+        assert (try Image.filled(size, CLEAR)) is .Err(e) && e == Error.BadSize(size)
+    }
+    assert (try Image.from_pixels(Size { width: 2, height: 2 }, [CLEAR])) is .Err(e) && e is .WrongPixelCount { .. }
+    assert Size.parse("320x180")? == Size { width: 320, height: 180 }
+    for text in ["320", "x", "3x", "-1x4", "3x4x5"] { assert (try Size.parse(text)).is_err() }
+}
+
+test "the visible and the changed part of an image are tight" {
+    let before = Image.filled(Size { width: 8, height: 9 }, CLEAR)?
+    assert before.visible() is .None && before.changed(before) is .None
+    let after = before.clone()
+    before.set(1, 7, Color.parse("ff0000")?)
+    after.set(6, 3, Color.parse("00ffff00")?)
+    assert before.visible() == Option.Some(Rect { left: 1, top: 7, right: 2, bottom: 8 })
+    assert after.changed(before) == Option.Some(Rect { left: 1, top: 3, right: 7, bottom: 8 })
+}
+
+test "cells read a sheet row by row" {
+    let sheet = Image.filled(Size { width: 6, height: 4 }, CLEAR)?
+    let tile = Image.filled(Size { width: 3, height: 2 }, Color.parse("778899")?)?
+    sheet.paste(tile, 0, 2)
+    let cell = tile.size()
+    assert sheet.cell(cell, 2)? == tile && sheet.cell(cell, 1)?.visible() is .None
+    assert (try sheet.cell(cell, 4)) is .Err(e) && e == Error.NoSuchCell { index: 4, cells: 4 }
+    assert (try sheet.cell(Size { width: 4, height: 2 }, 0)) is .Err(e) && e is .UnevenCells { .. }
+}
+
+test "files keep every pixel, also under zero alpha" {
+    verify.property(seed: 77, trials: 40) { mut t =>
+        let size = Size { width: t.uint_span(1, 19), height: t.uint_span(1, 11) }
+        let img = any_image(mut t, size) ?? return false
+        for format in [image.Format.Png, image.Format.Webp, image.Format.Bmp, image.Format.Qoi] {
+            let bytes = img.encode(format) ?? return false
+            if (Image.decode(bytes) ?? return false) != img { return false }
+        }
+        true
+    }
+}
+
+test "damaged and foreign files are refused by name" {
+    let bytes = Image.filled(Size { width: 7, height: 3 }, Color.parse("0901FF24")?)?.encode(.Png)?
+    for end in 0..bytes.len() { assert (try Image.decode(bytes.view_of()[..end])).is_err() }
+    bytes[45] = bytes[45] ^ 1
+    assert (try Image.decode(bytes)) is .Err(e) && e is .Damaged
+    let speckled = Image.filled(Size { width: 1, height: 1 }, Color.parse("0901FF24")?)?
+    assert (try speckled.encode(.Gif)) is .Err(e) && e is .Unencodable
+}
+
+test "formats without alpha are laid on white" {
+    let img = Image.filled(Size { width: 1, height: 1 }, Color.parse("00000080")?)?
+    assert Image.decode(img.encode(.Ppm)?)?.at(0, 0) == Color.parse("7f7f7f")?
+}

@@ -1,0 +1,53 @@
+namespace optic
+
+@derive(Copy, Eq, Show, cli.Value)
+pub enum Edge { Clear, Clamp }
+
+priv fn gaussian(sigma: f64) -> Vec<f64> fails { Error } {
+    let _ = within("blur sigma", sigma, 0.1, 32.0)?
+    let radius = (sigma * 3.0).ceil().to_u64()
+    let bell = [(-0.5 * ((i.to_f64() - radius.to_f64()) / sigma).pow(2.0)).exp() for i in 0..=2 * radius]
+    let total = 0.0
+    for weight in bell { total += weight }
+    [weight / total for weight in bell]
+}
+
+priv fn centered_taps(weights: Vec<f64>, length: u64, offset: i32, edge: Edge) -> Vec<Vec<Tap>> {
+    let last = length.to_i64() - 1
+    let first = -offset.to_i64() - (weights.len() / 2).to_i64()
+    let table: Vec<Vec<Tap>> = Vec.with_capacity(length)
+    for i in 0..length {
+        let taps: Vec<Tap> = []
+        for k in 0..weights.len() {
+            let at = first + (i + k).to_i64()
+            let inside = std.num.clamp(at, 0, last)
+            if at == inside || edge is .Clamp { taps.push(Tap { index: inside.to_u64(), weight: weights[k] }) }
+        }
+        table.push(taps)
+    }
+    table
+}
+
+pub fn Image.blur(img: Image, sigma: f64, edge: Edge, space: Space) -> Image fails { Error } {
+    let weights = gaussian(sigma)?
+    let across = centered_taps(weights, img.size.width, 0, edge)
+    let down = centered_taps(weights, img.size.height, 0, edge)
+    convolve(img, across, down, space) { sum => sum.color(space) }
+}
+
+@derive(Copy)
+pub struct Shadow {
+    pub dx: i32
+    pub dy: i32
+    pub sigma: f64
+    pub ink: Color
+}
+
+pub fn Image.shadow(mut img: Image, shadow: Shadow, space: Space) fails { Error } {
+    let weights: Vec<f64> = if shadow.sigma == 0.0 { [1.0] } else { gaussian(shadow.sigma)? }
+    let across = centered_taps(weights, img.size.width, shadow.dx, .Clear)
+    let down = centered_taps(weights, img.size.height, shadow.dy, .Clear)
+    let below = convolve(img, across, down, space) { sum => Color { a: byte(unit(shadow.ink.a) * sum.a), ..shadow.ink } }
+    below.composite(img, 0, 0, Blend { space })
+    img = move below
+}

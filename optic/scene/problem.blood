@@ -1,0 +1,69 @@
+namespace optic.scene
+
+@derive(Eq, Show)
+pub enum Problem {
+    UnknownCommand { name: str }
+    Usage { command: str }
+    BadWord { text: str, expected: str }
+    Raster { error: optic.Error }
+    NoCanvas
+    CanvasFirst
+    SecondCanvas
+    CanvasChanged
+    BeginWithoutEnd
+    EndWithoutBegin
+    UnknownImage { name: str }
+    DuplicateImage { name: str }
+    TooManyPixels
+    NoTimeline
+    MisplacedTimeline
+    UnknownTrack { name: str }
+    DuplicateTrack { name: str }
+    NoSuchFrame { frames: u64 }
+    BadColumns { frames: u64 }
+}
+
+pub fn Problem.message(p: Problem) -> str {
+    match p {
+        .UnknownCommand(name) => "unknown command: $name",
+        .Usage(command) => "usage: ${usage(command)}",
+        .BadWord { text, expected } => "expected $expected, found '$text'",
+        .Raster(error) => error.message(),
+        .NoCanvas => "the scene has no canvas",
+        .CanvasFirst => "the first command must be ${usage("canvas")}",
+        .SecondCanvas => "the scene already has a canvas",
+        .CanvasChanged => "the canvas must keep its size across frames",
+        .BeginWithoutEnd => "begin without end",
+        .EndWithoutBegin => "end without begin",
+        .UnknownImage(name) => "unknown image: $name",
+        .DuplicateImage(name) => "duplicate image: $name",
+        .TooManyPixels => "the scene keeps more than $MAX_STORED pixels in layers and images",
+        .NoTimeline => "a scene without a timeline has nothing to animate",
+        .MisplacedTimeline => "timeline must be the first command, and appear once",
+        .UnknownTrack(name) => "unknown track: $name",
+        .DuplicateTrack(name) => "duplicate track: $name",
+        .NoSuchFrame(frames) => "the last frame is ${frames - 1}",
+        .BadColumns(frames) => "expected 1 to $frames columns",
+    }
+}
+
+@derive(Eq, Show)
+pub struct Error {
+    pub frame: Option<u64> = .None
+    pub line: Option<u64> = .None
+    pub problem: Problem
+}
+
+pub fn Error.message(e: Error) -> str {
+    let message = e.problem.message()
+    if e.line is .Some(line) { message = "line $line: $message" }
+    if e.frame is .Some(frame) { message = "frame $frame, $message" }
+    message
+}
+
+priv fn raster<T>(move result: Result<T, optic.Error>) -> T fails { Problem } {
+    match move result {
+        .Ok(value) => value,
+        .Err(error) => fail .Raster(error),
+    }
+}

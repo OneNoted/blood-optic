@@ -1,0 +1,113 @@
+namespace optic
+
+priv const EVERY_FILTER: [Filter; 5] = [.Nearest, .Bilinear, .Area, .Mitchell, .Lanczos3]
+
+priv fn row_of(colors: Vec<str>) -> Image fails { Error, cli.ValueError } {
+    Image.from_pixels(Size { width: colors.len(), height: 1 }, [Color.parse(text)? for text in colors])?
+}
+
+test "every filter matches a direct two-dimensional sum" {
+    verify.property(seed: 99, trials: 60) { mut t =>
+        let img = any_image(mut t, Size { width: t.uint_span(1, 7), height: t.uint_span(1, 5) }) ?? return false
+        let size = Size { width: t.uint_span(1, 11), height: t.uint_span(1, 9) }
+        for filter in EVERY_FILTER {
+            let resized = img.resize(size, .Stretch, filter, .Srgb) ?? return false
+            for y in 0..size.height {
+                for x in 0..size.width {
+                    if differ_by(resized.at(x, y), summed(img, size, filter, x, y), 1) { return false }
+                }
+            }
+        }
+        true
+    }
+}
+
+priv fn summed(img: Image, size: Size, filter: Filter, x: u64, y: u64) -> Color {
+    let from = img.size()
+    let kx = from.width.to_f64() / size.width.to_f64()
+    let ky = from.height.to_f64() / size.height.to_f64()
+    let cx = (x.to_f64() + 0.5) * kx
+    let cy = (y.to_f64() + 0.5) * ky
+    if filter is .Nearest { return img.at(cx.to_u64(), cy.to_u64()) }
+    let sum = Light {}
+    let total = 0.0
+    for j in -24..32i64 {
+        let wy = influence(filter, cy - j.to_f64() - 0.5, ky)
+        for i in -24..32i64 {
+            let weight = wy * influence(filter, cx - i.to_f64() - 0.5, kx)
+            let column = std.num.clamp(i, 0, from.width.to_i64() - 1).to_u64()
+            let row = std.num.clamp(j, 0, from.height.to_i64() - 1).to_u64()
+            sum.add(img.at(column, row).light(.Srgb), weight)
+            total += weight
+        }
+    }
+    let mean = Light {}
+    mean.add(sum, 1.0 / total)
+    mean.color(.Srgb)
+}
+
+priv fn influence(filter: Filter, delta: f64, ratio: f64) -> f64 {
+    let d = delta.abs()
+    let stretched = d / std.f64.max(1.0, ratio)
+    match filter {
+        .Nearest => 0.0,
+        .Bilinear => std.f64.max(0.0, 1.0 - d),
+        .Area => std.f64.max(0.0, std.f64.min(0.5, d + ratio / 2.0) - std.f64.max(-0.5, d - ratio / 2.0)),
+        .Mitchell => cubic(stretched, 1.0 / 3.0, 1.0 / 3.0),
+        .Lanczos3 => {
+            let radians = std.f64.PI * stretched
+            if stretched == 0.0 { 1.0 } else if stretched >= 3.0 { 0.0 }
+            else { 3.0 * radians.sin() * (radians / 3.0).sin() / (radians * radians) }
+        },
+    }
+}
+
+priv fn cubic(d: f64, b: f64, c: f64) -> f64 {
+    if d < 1.0 { return ((12.0 - 9.0 * b - 6.0 * c) * d.pow(3.0) + (-18.0 + 12.0 * b + 6.0 * c) * d.pow(2.0) + 6.0 - 2.0 * b) / 6.0 }
+    if d >= 2.0 { return 0.0 }
+    ((-b - 6.0 * c) * d.pow(3.0) + (6.0 * b + 30.0 * c) * d.pow(2.0) + (-12.0 * b - 48.0 * c) * d + 8.0 * b + 24.0 * c) / 6.0
+}
+
+test "nearest keeps hidden color and the others drop it" {
+    let img = row_of(["00ff0000", "ff0000"])?
+    let size = Size { width: 3, height: 3 }
+    let nearest = img.resize(size, .Stretch, .Nearest, .Linear)?
+    assert nearest.at(0, 1) == Color.parse("00ff0000")? && nearest.at(1, 2) == Color.parse("ff0000")?
+    let bilinear = img.resize(size, .Stretch, .Bilinear, .Linear)?
+    assert bilinear.at(0, 2) == CLEAR && bilinear.at(1, 2) == Color.parse("ff000080")? && bilinear.at(2, 2) == Color.parse("ff0000")?
+}
+
+test "a flat translucent color stays flat" {
+    let img = Image.filled(Size { width: 8, height: 3 }, Color.parse("0aee7798")?)?
+    let size = Size { width: 2, height: 17 }
+    for filter in EVERY_FILTER { assert img.resize(size, .Stretch, filter, .Linear)? == Image.filled(size, Color.parse("0aee7798")?)? }
+}
+
+test "area keeps a thin line that a small image would lose" {
+    let img = row_of(["000000", "000000", "000000", "000000", "000000", "000000", "000000", "000000", "000000", "ffffff"])?
+    assert img.resize(Size { width: 1, height: 1 }, .Stretch, .Area, .Srgb)?.at(0, 0) == Color.parse("1a1a1a")?
+}
+
+test "lanczos interpolates its samples and mitchell softens them" {
+    let img = row_of(["000000", "000000", "ffffff", "000000", "000000"])?
+    let sharp = img.resize(img.size(), .Stretch, .Lanczos3, .Srgb)?
+    let soft = img.resize(img.size(), .Stretch, .Mitchell, .Srgb)?
+    assert sharp == img && soft.at(2, 0).r == 227 && soft.at(1, 0).r == 14
+}
+
+test "contain pads and cover crops, both centered" {
+    let red = Color.parse("ff0000")?
+    let green = Color.parse("00ff00")?
+    let img = Image.from_pixels(Size { width: 4, height: 2 }, [red, green, green, red, red, green, green, red])?
+    for filter in [Filter.Nearest, Filter.Area, Filter.Bilinear, Filter.Lanczos3] {
+        let framed = img.resize(Size { width: 4, height: 4 }, .Contain, filter, .Linear)?
+        assert framed.at(1, 0) == CLEAR && framed.at(0, 1) == red && framed.at(3, 3) == CLEAR
+        assert img.resize(Size { width: 2, height: 2 }, .Cover, filter, .Linear)? == Image.filled(Size { width: 2, height: 2 }, green)?
+    }
+}
+
+test "cover works on a window of an image too large to exist" {
+    let tall = Image.filled(Size { width: 1, height: 256 }, Color.parse("987643")?)?
+    let size = Size { width: 256, height: 1 }
+    assert tall.resize(size, .Cover, .Mitchell, .Srgb)? == Image.filled(size, Color.parse("987643")?)?
+}

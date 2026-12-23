@@ -1,0 +1,103 @@
+namespace optic.png
+
+priv fn noisy(mut t: std.Tape, size: optic.Size, colors: u64) -> optic.Image fails { optic.Error } {
+    let palette: Vec<optic.Color> = [optic.Color { r: i.to_u8(), g: t.draw(), b: 55, a: t.draw() } for i in 0..colors]
+    optic.Image.from_pixels(size, [palette[t.pick(colors)] for _ in 0..size.area()])?
+}
+
+test "Adam7 visits every pixel once" {
+    for height in 1..11u64 {
+        for width in 1..11u64 {
+            let visits: Vec<u64> = Vec.filled(width * height, 0)
+            for pass in ADAM7 {
+                for j in 0..steps(pass.top, height, pass.dy) {
+                    for i in 0..steps(pass.left, width, pass.dx) { visits[(pass.top + j * pass.dy) * width + pass.left + i * pass.dx] += 1 }
+                }
+            }
+            for count in visits { assert count == 1 }
+        }
+    }
+}
+
+test "interlaced and indexed files decode to the same pixels" {
+    verify.property(seed: 39178, trials: 120) { mut t =>
+        let size = optic.Size { width: t.uint_span(1, 21), height: t.uint_span(1, 17) }
+        let img = noisy(mut t, size, t.uint_span(1, 256)) ?? return false
+        let interlaced = encode_interlaced(img)
+        let indexed = encode_indexed(img) ?? return false
+        interlaced[28] == 1 && (optic.Image.decode(interlaced) ?? return false) == img && (optic.Image.decode(indexed) ?? return false) == img
+    }
+}
+
+test "a palette takes the fewest bits that hold it" {
+    for (colors, depth) in [(1u64, 1u8), (2, 1), (3, 2), (4, 2), (5, 4), (16, 4), (17, 8), (256, 8)] {
+        let pixels = [optic.Color { r: (i % colors).to_u8(), g: 23, b: 55, a: (i % colors).to_u8() } for i in 0..289u64]
+        let img = optic.Image.from_pixels(optic.Size { width: 17, height: 17 }, pixels)?
+        let bytes = encode_indexed(img)?
+        assert bytes[24] == depth && bytes[25] == INDEXED && optic.Image.decode(bytes)? == img
+    }
+}
+
+test "more than 256 colors are refused, not reduced" {
+    let pixels = [optic.Color { r: (i % 256).to_u8(), g: (i / 256).to_u8(), b: 0 } for i in 0..257u64]
+    let img = optic.Image.from_pixels(optic.Size { width: 257, height: 1 }, pixels)?
+    assert (try encode_indexed(img)) is .Err(e) && e is .TooManyColors
+}
+
+priv struct Chunk {
+    tag: str
+    body: Vec<u8>
+}
+
+priv fn chunks(png: Vec<u8>) -> Vec<Chunk> fails { std.Malformed } {
+    let out: Vec<Chunk> = []
+    let at: u64 = 8
+    while at < png.len() {
+        let length = std.bytes.load_u32_be(png, at).to_u64()
+        out.push(Chunk { tag: png.to_str_range(at + 4, at + 8)?, body: png.slice(at + 8, at + 8 + length) })
+        at += length + 12
+    }
+    out
+}
+
+test "an animation replays to its frames, patch by patch" {
+    verify.property(seed: 19, trials: 60) { mut t =>
+        let size = optic.Size { width: t.uint_span(1, 12), height: t.uint_span(1, 9) }
+        let count = t.uint_span(1, 5)
+        let frames: Vec<optic.Image> = []
+        for _ in 0..count { frames.push(noisy(mut t, size, 3) ?? return false) }
+        let w = Writer.animation(size, count.to_u32(), 3)
+        w.frame(frames[0], frames[0].bounds(), 19)
+        for i in 1..count { w.frame(frames[i], frames[i].changed(frames[i - 1]) ?? frames[i].bounds(), 19) }
+        replays(w.finish(), frames) ?? false
+    }
+}
+
+priv fn replays(png: Vec<u8>, frames: Vec<optic.Image>) -> bool fails { std.Malformed, optic.Error } {
+    let parts = chunks(png)?
+    let canvas = optic.Image.filled(frames[0].size(), optic.CLEAR)?
+    let sequence: u32 = 0
+    let area = canvas.bounds()
+    let shown: u64 = 0
+    for part in parts {
+        if part.tag == "acTL" && part.body != [0, 0, 0, frames.len().to_u8(), 0, 0, 0, 3] { return false }
+        if part.tag == "fcTL" || part.tag == "fdAT" {
+            if std.bytes.load_u32_be(part.body, 0) != sequence { return false }
+            sequence += 1
+        }
+        if part.tag == "fcTL" {
+            let v = [std.bytes.load_u32_be(part.body, 4 * i).to_u64() for i in 1..5u64]
+            area = optic.Rect { left: v[2], top: v[3], right: v[2] + v[0], bottom: v[3] + v[1] }
+            if part.body.view_of()[20..] != [0u8, 1, 0, 19, 0, 0] { return false }
+        }
+        if part.tag == "IDAT" || part.tag == "fdAT" {
+            let data = part.body.view_of()[if part.tag == "fdAT" { 4 } else { 0 }..]
+            let still = open(area.size(), 8, TRUECOLOR, false)
+            chunk(mut still, b"IDAT", data)
+            canvas.paste(optic.Image.decode(still.finish())?, area.left, area.top)
+            if canvas != frames[shown] { return false }
+            shown += 1
+        }
+    }
+    shown == frames.len()
+}

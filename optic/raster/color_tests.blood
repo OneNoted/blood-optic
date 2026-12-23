@@ -1,0 +1,44 @@
+namespace optic
+
+priv fn any_color(mut t: std.Tape) -> Color { Color { r: t.draw(), g: t.draw(), b: t.draw(), a: t.draw() } }
+
+priv fn any_image(mut t: std.Tape, size: Size) -> Image fails { Error } {
+    Image.from_pixels(size, [any_color(mut t) for _ in 0..size.area()])?
+}
+
+priv fn differ_by(a: Color, b: Color, tolerance: u8) -> bool {
+    std.num.max(a.r, b.r) - std.num.min(a.r, b.r) > tolerance || std.num.max(a.g, b.g) - std.num.min(a.g, b.g) > tolerance ||
+        std.num.max(a.b, b.b) - std.num.min(a.b, b.b) > tolerance || std.num.max(a.a, b.a) - std.num.min(a.a, b.a) > tolerance
+}
+
+test "colors read as RRGGBB or RRGGBBAA, with or without a hash" {
+    assert Color.parse("#E060c880")? == Color { r: 224, g: 96, b: 200, a: 128 }
+    assert Color.parse("0901ff")? == Color { r: 9, g: 1, b: 255 }
+    assert Color.parse("0901ff")?.hex() == "0901ffff"
+    for text in ["", "#", "#123", "FFeesz", "011223344", "##112233"] { assert (try Color.parse(text)).is_err() }
+}
+
+test "every byte survives linear light" {
+    for i in 0..256u64 { assert Space.Linear.encode(Space.Linear.decode(i.to_u8())) == i.to_u8() }
+}
+
+test "encoding light rounds like the sRGB formula" {
+    verify.property(seed: 2114, trials: 4000) { mut t =>
+        let light = t.uint_span(0, 1_200_000).to_f64() / 1_000_000.0
+        let curve = if light <= 0.0031308 { light * 12.92 } else { 1.055 * light.pow(1.0 / 2.4) - 0.055 }
+        Space.Linear.encode(light) == byte(curve)
+    }
+}
+
+test "encoding clamps light outside the display range" {
+    for space in [Space.Linear, Space.Srgb] {
+        assert space.encode(-4.0) == 0 && space.encode(7.0) == 255 && space.encode(std.f64.NAN) == 0
+    }
+}
+
+test "fading weighs colors by their alpha" {
+    let hidden = Color.parse("ff000000")?
+    let blue = Color.parse("0000ff")?
+    assert hidden.fade(blue, 0.5, .Linear) == Color.parse("0000ff80")?
+    assert hidden.fade(blue, 0.0, .Linear) == hidden && hidden.fade(blue, 1.0, .Linear) == blue
+}

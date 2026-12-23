@@ -1,0 +1,51 @@
+namespace optic
+
+@derive(Copy)
+pub struct Light {
+    pub r: f64 = 0.0
+    pub g: f64 = 0.0
+    pub b: f64 = 0.0
+    pub a: f64 = 0.0
+}
+
+pub fn Color.light(c: Color, space: Space) -> Light {
+    let a = unit(c.a)
+    Light { r: space.decode(c.r) * a, g: space.decode(c.g) * a, b: space.decode(c.b) * a, a }
+}
+
+pub fn Light.add(mut sum: Light, part: Light, weight: f64) {
+    sum.r += part.r * weight
+    sum.g += part.g * weight
+    sum.b += part.b * weight
+    sum.a += part.a * weight
+}
+
+pub fn Light.color(sum: Light, space: Space) -> Color {
+    let a = byte(sum.a)
+    if a == 0 { return CLEAR }
+    Color { r: space.encode(sum.r / sum.a), g: space.encode(sum.g / sum.a), b: space.encode(sum.b / sum.a), a }
+}
+
+@derive(Copy)
+priv struct Tap {
+    index: u64
+    weight: f64
+}
+
+priv fn convolve(src: Image, across: Vec<Vec<Tap>>, down: Vec<Vec<Tap>>, space: Space, finish: Light -> Color) -> Image {
+    let pixels: Vec<Color> = Vec.with_capacity(across.len() * down.len())
+    let line = Vec.filled(src.size.width, Light {})
+    for taps in down {
+        for sum in mut line { sum = Light {} }
+        for tap in taps {
+            let row = src.row(tap.index)
+            for x in 0..row.len() { line[x].add(row[x].light(space), tap.weight) }
+        }
+        for taps in across {
+            let sum = Light {}
+            for tap in taps { sum.add(line[tap.index], tap.weight) }
+            pixels.push(finish(sum))
+        }
+    }
+    Image { size: Size { width: across.len(), height: down.len() }, pixels }
+}

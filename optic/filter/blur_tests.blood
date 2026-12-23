@@ -1,0 +1,65 @@
+namespace optic
+
+test "blur matches a direct two-dimensional Gaussian" {
+    verify.property(seed: 1930, trials: 12) { mut t =>
+        let size = Size { width: t.uint_span(1, 13), height: t.uint_span(1, 13) }
+        let img = any_image(mut t, size) ?? return false
+        let sigma = t.uint_span(5, 30).to_f64() / 10.0
+        for edge in [Edge.Clear, Edge.Clamp] {
+            let blurred = img.blur(sigma, edge, .Srgb) ?? return false
+            for y in 0..size.height {
+                for x in 0..size.width {
+                    let expected = gathered(img, sigma, edge, x, y)
+                    if expected.a > 0 && blurred.at(x, y).a > 0 && differ_by(blurred.at(x, y), expected, 1) { return false }
+                }
+            }
+        }
+        true
+    }
+}
+
+priv fn gathered(img: Image, sigma: f64, edge: Edge, x: u64, y: u64) -> Color {
+    let radius = (3.0 * sigma).ceil().to_i64()
+    let sum = Light {}
+    let total = 0.0
+    for j in -radius..=radius {
+        for i in -radius..=radius {
+            let weight = (-(i * i + j * j).to_f64() / (2.0 * sigma * sigma)).exp()
+            total += weight
+            let column = x.to_i64() + i
+            let row = y.to_i64() + j
+            let inner_column = std.num.clamp(column, 0, img.size().width.to_i64() - 1)
+            let inner_row = std.num.clamp(row, 0, img.size().height.to_i64() - 1)
+            if edge is .Clamp || (inner_column == column && inner_row == row) {
+                sum.add(img.at(inner_column.to_u64(), inner_row.to_u64()).light(.Srgb), weight)
+            }
+        }
+    }
+    let mean = Light {}
+    mean.add(sum, 1.0 / total)
+    mean.color(.Srgb)
+}
+
+test "the edge decides what lies outside" {
+    let dot = Image.filled(Size { width: 1, height: 1 }, Color.parse("7234ef")?)?
+    assert dot.blur(1.0, .Clear, .Linear)?.at(0, 0) == Color.parse("7234ef29")?
+    assert dot.blur(1.0, .Clamp, .Linear)?.at(0, 0) == Color.parse("7234ef")?
+    for sigma in [0.0f64, 0.05, 33.0, std.f64.NAN] { assert (try dot.blur(sigma, .Clear, .Linear)) is .Err(e) && e is .OutOfRange { .. } }
+}
+
+test "a hard shadow takes the alpha of the artwork and stays behind it" {
+    let artwork = Color.parse("00ffff80")?
+    let img = Image.from_pixels(Size { width: 4, height: 1 }, [CLEAR, artwork, CLEAR, CLEAR])?
+    img.shadow(Shadow { dx: -1, dy: 0, sigma: 0.0, ink: Color.parse("ff000080")? }, .Linear)?
+    assert img.at(0, 0) == Color.parse("ff000040")? && img.at(1, 0) == artwork && img.at(2, 0).a == 0
+}
+
+test "a shadow moved out of sight still softens into view" {
+    let artwork = Color.parse("00ffff")?
+    let img = Image.from_pixels(Size { width: 3, height: 1 }, [artwork, CLEAR, CLEAR])?
+    img.shadow(Shadow { dx: 3, dy: 0, sigma: 1.0, ink: Color.parse("ff0000")? }, .Linear)?
+    assert img.at(2, 0) == Color.parse("ff000019")? && img.at(0, 0) == artwork
+    let before = img.visible()
+    img.shadow(Shadow { dx: std.i32.MIN, dy: std.i32.MAX, sigma: 1.0, ink: Color.parse("ff0000")? }, .Linear)?
+    assert img.visible() == before
+}

@@ -1,0 +1,129 @@
+namespace optic
+
+pub const MAX_SIDE: u64 = 16_384
+pub const MAX_PIXELS: u64 = 16_777_216
+
+@derive(Copy, Eq)
+pub struct Size {
+    pub width: u64
+    pub height: u64
+}
+
+pub fn Size.area(size: Size) -> u64 { size.width * size.height }
+
+pub fn Size.is_valid(size: Size) -> bool {
+    size.width > 0 && size.height > 0 && size.width <= MAX_SIDE && size.height <= MAX_SIDE && size.area() <= MAX_PIXELS
+}
+
+pub fn Size.parse(text: str) -> Size fails { cli.ValueError } {
+    let expected = "WIDTHxHEIGHT in pixels"
+    let sides = text.split_once("x") ?? fail cli.ValueError { text: text.clone(), expected: expected.clone() }
+    Size {
+        width: std.num.parse_u64(sides.before) ?? fail cli.ValueError { text: text.clone(), expected: expected.clone() }
+        height: std.num.parse_u64(sides.after) ?? fail cli.ValueError { text: text.clone(), expected: expected.clone() }
+    }
+}
+
+impl std.Show for Size {
+    fn show(size: Self, mut out: str) {
+        out.push("${size.width}x${size.height}")
+    }
+}
+
+impl cli.Value for Size {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } { Size.parse(texts.pop() ?? "")? }
+    fn choices() -> Vec<str> { [] }
+}
+
+@derive(Copy, Eq, Show)
+pub struct Rect {
+    pub left: u64
+    pub top: u64
+    pub right: u64
+    pub bottom: u64
+}
+
+pub fn Rect.size(r: Rect) -> Size { Size { width: r.right - r.left, height: r.bottom - r.top } }
+
+@derive(Eq)
+pub struct Image {
+    priv size: Size
+    priv pixels: Vec<Color>
+}
+
+pub fn Image.filled(size: Size, color: Color) -> Image fails { Error } {
+    if !size.is_valid() { fail .BadSize(size) }
+    Image { size, pixels: Vec.filled(size.area(), color) }
+}
+
+pub fn Image.from_pixels(size: Size, move pixels: Vec<Color>) -> Image fails { Error } {
+    if !size.is_valid() { fail .BadSize(size) }
+    if pixels.len() != size.area() { fail .WrongPixelCount { size, pixels: pixels.len() } }
+    Image { size, pixels }
+}
+
+pub fn Image.size(img: Image) -> Size { img.size }
+
+pub fn Image.pixels(img: Image) -> [Color] { img.pixels }
+
+pub fn Image.row(img: Image, y: u64) -> [Color] { img.pixels[y * img.size.width..(y + 1) * img.size.width] }
+
+pub fn Image.at(img: Image, x: u64, y: u64) -> Color { img.pixels[y * img.size.width + x] }
+
+pub fn Image.set(mut img: Image, x: u64, y: u64, color: Color) { img.pixels[y * img.size.width + x] = color }
+
+@inline
+pub fn Image.repaint(mut img: Image, f: (u64, u64, Color) -> Color) {
+    for y in 0..img.size.height {
+        let start = y * img.size.width
+        for x in 0..img.size.width { img.pixels[start + x] = f(x, y, img.pixels[start + x]) }
+    }
+}
+
+pub fn Image.bounds(img: Image) -> Rect {
+    Rect { left: 0, top: 0, right: img.size.width, bottom: img.size.height }
+}
+
+@inline
+priv fn Image.bounds_where(img: Image, f: (u64, u64) -> bool) -> Option<Rect> {
+    let found = Rect { left: img.size.width, top: img.size.height, right: 0, bottom: 0 }
+    for y in 0..img.size.height {
+        for x in 0..img.size.width {
+            if !f(x, y) { continue }
+            found.left = std.num.min(found.left, x)
+            found.top = std.num.min(found.top, y)
+            found.right = std.num.max(found.right, x + 1)
+            found.bottom = y + 1
+        }
+    }
+    if found.right == 0 { .None } else { .Some(found) }
+}
+
+pub fn Image.visible(img: Image) -> Option<Rect> { img.bounds_where { x, y => img.at(x, y).a > 0 } }
+
+pub fn Image.changed(img: Image, before: Image) -> Option<Rect> { img.bounds_where { x, y => img.at(x, y) != before.at(x, y) } }
+
+pub fn Image.paste(mut img: Image, top: Image, left: u64, upper: u64) {
+    for y in 0..top.size.height {
+        let start = (upper + y) * img.size.width + left
+        for x in 0..top.size.width { img.pixels[start + x] = top.at(x, y) }
+    }
+}
+
+pub fn Image.cell(sheet: Image, cell: Size, index: u64) -> Image fails { Error } {
+    if !cell.is_valid() { fail .BadSize(cell) }
+    if sheet.size.width % cell.width != 0 || sheet.size.height % cell.height != 0 {
+        fail .UnevenCells { sheet: sheet.size, cell }
+    }
+    let columns = sheet.size.width / cell.width
+    let cells = columns * (sheet.size.height / cell.height)
+    if index >= cells { fail .NoSuchCell { index, cells } }
+    let left = index % columns * cell.width
+    let top = index / columns * cell.height
+    let pixels: Vec<Color> = Vec.with_capacity(cell.area())
+    for y in top..top + cell.height {
+        for color in sheet.row(y)[left..left + cell.width] { pixels.push(color) }
+    }
+    Image { size: cell, pixels }
+}

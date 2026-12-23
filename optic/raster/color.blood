@@ -1,0 +1,112 @@
+namespace optic
+
+@repr(C)
+@derive(Copy, Eq, Hash, Show)
+pub struct Color {
+    pub r: u8
+    pub g: u8
+    pub b: u8
+    pub a: u8 = 255
+}
+
+pub const CLEAR: Color = Color { r: 0, g: 0, b: 0, a: 0 }
+
+pub fn Color.parse(text: str) -> Color fails { cli.ValueError } {
+    let digits: view str = if text.starts_with("#") { text[1..] } else { text }
+    let bytes = std.enc.hex_decode_vec(digits) ?? []
+    if bytes.len() != 3 && bytes.len() != 4 {
+        fail cli.ValueError { text: text.clone(), expected: "a color such as ff8040 or ff804080" }
+    }
+    Color { r: bytes[0], g: bytes[1], b: bytes[2], a: if bytes.len() == 4 { bytes[3] } else { 255 } }
+}
+
+pub fn Color.hex(c: Color) -> str { std.enc.hex_str([c.r, c.g, c.b, c.a]) }
+
+pub fn Color.mix(from: Color, to: Color, share: f64, alpha: f64, space: Space) -> Color {
+    Color {
+        r: space.mix(from.r, to.r, share)
+        g: space.mix(from.g, to.g, share)
+        b: space.mix(from.b, to.b, share)
+        a: byte(alpha)
+    }
+}
+
+pub fn Color.fade(from: Color, to: Color, t: f64, space: Space) -> Color {
+    if t <= 0.0 { return from }
+    if t >= 1.0 { return to }
+    let arriving = unit(to.a) * t
+    let alpha = unit(from.a) * (1.0 - t) + arriving
+    if alpha == 0.0 { return from }
+    from.mix(to, arriving / alpha, alpha, space)
+}
+
+pub fn Color.luminance(c: Color) -> f64 {
+    0.2126 * Space.Linear.decode(c.r) + 0.7152 * Space.Linear.decode(c.g) + 0.0722 * Space.Linear.decode(c.b)
+}
+
+impl cli.Value for Color {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } { Color.parse(texts.pop() ?? "")? }
+    fn choices() -> Vec<str> { [] }
+}
+
+@derive(Copy, Eq, Show, cli.Value)
+pub enum Space { Linear, Srgb }
+
+pub fn unit(v: u8) -> f64 { v.to_f64() / 255.0 }
+
+pub fn byte(v: f64) -> u8 { (v * 255.0 + 0.5).to_u8() }
+
+priv fn srgb_to_linear(v: f64) -> f64 {
+    if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).pow(2.4) }
+}
+
+priv const DECODED: [f64; 256] = decoded_bytes()
+
+priv fn decoded_bytes() -> [f64; 256] {
+    let table = [0.0f64; 256]
+    for i in 0..256 { table[i] = srgb_to_linear(i.to_f64() / 255.0) }
+    table
+}
+
+priv const ROUNDS_UP_AT: [f64; 256] = rounding_steps()
+
+priv fn rounding_steps() -> [f64; 256] {
+    let steps = [std.f64.INFINITY; 256]
+    for i in 0..255 { steps[i] = srgb_to_linear((i.to_f64() + 0.5) / 255.0) }
+    steps
+}
+
+priv const GUESSES: u64 = 1024
+
+priv const FIRST_GUESS: [u8; 1025] = first_guesses()
+
+priv fn first_guesses() -> [u8; 1025] {
+    let guesses = [0u8; 1025]
+    let code: u64 = 0
+    for i in 0..=GUESSES {
+        while ROUNDS_UP_AT[code] <= i.to_f64() / GUESSES.to_f64() { code += 1 }
+        guesses[i] = code.to_u8()
+    }
+    guesses
+}
+
+pub fn Space.decode(space: Space, v: u8) -> f64 {
+    match space {
+        .Linear => DECODED[v.to_u64()],
+        .Srgb => unit(v),
+    }
+}
+
+pub fn Space.encode(space: Space, v: f64) -> u8 {
+    if space is .Srgb { return byte(v) }
+    if v >= 1.0 { return 255 }
+    let code = FIRST_GUESS[(v * GUESSES.to_f64()).to_u64()].to_u64()
+    while v >= ROUNDS_UP_AT[code] { code += 1 }
+    code.to_u8()
+}
+
+priv fn Space.mix(space: Space, from: u8, to: u8, share: f64) -> u8 {
+    let start = space.decode(from)
+    space.encode(start + (space.decode(to) - start) * share)
+}

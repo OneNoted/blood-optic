@@ -1,0 +1,79 @@
+namespace optic
+
+pub const MAX_VERTICES: u64 = 8192
+
+priv const FLATNESS: f64 = 1.0 / 64.0
+priv const SCANS: u64 = 8
+
+pub struct Path { priv points: Vec<Point> }
+
+pub fn Path.start(at: Point) -> Path { Path { points: [at] } }
+
+pub fn Path.line_to(mut path: Path, to: Point) fails { Error } {
+    if path.points.len() >= MAX_VERTICES { fail .PathTooComplex }
+    path.points.push(to)
+}
+
+pub fn Path.quadratic_to(mut path: Path, control: Point, to: Point) fails { Error } {
+    let from = path.points[path.points.len() - 1]
+    path.cubic_to(third(from, control), third(to, control), to)?
+}
+
+pub fn Path.cubic_to(mut path: Path, leaving: Point, arriving: Point, to: Point) fails { Error } {
+    path.flatten(path.points[path.points.len() - 1], leaving, arriving, to)?
+}
+
+pub fn Path.close(move path: Path) -> Shape fails { Error } { Shape.polygon(move path.points)? }
+
+priv fn third(end: Point, control: Point) -> Point {
+    Point { x: (end.x + 2.0 * control.x) / 3.0, y: (end.y + 2.0 * control.y) / 3.0 }
+}
+
+priv fn halfway(p: Point, q: Point) -> Point { p.plus(q).times(0.5) }
+
+priv fn bend(a: Point, b: Point, c: Point) -> f64 {
+    let d = a.minus(b.times(2.0)).plus(c)
+    d.dot(d)
+}
+
+priv fn Path.flatten(mut path: Path, a: Point, b: Point, c: Point, d: Point) fails { Error } {
+    if std.f64.max(bend(a, b, c), bend(b, c, d)) <= FLATNESS { return path.line_to(d)? }
+    let ab = halfway(a, b)
+    let bc = halfway(b, c)
+    let cd = halfway(c, d)
+    let abc = halfway(ab, bc)
+    let bcd = halfway(bc, cd)
+    let middle = halfway(abc, bcd)
+    path.flatten(a, ab, abc, middle)?
+    path.flatten(middle, bcd, cd, d)?
+}
+
+priv fn crossings(points: Vec<Point>, y: f64, mut xs: Vec<f64>) {
+    xs.clear()
+    let from = points[points.len() - 1]
+    for to in points {
+        if (from.y > y) != (to.y > y) { xs.push(from.x + (to.x - from.x) * (y - from.y) / (to.y - from.y)) }
+        from = to
+    }
+    xs.sort()
+}
+
+priv fn fill_polygon(mut img: Image, points: Vec<Point>, xs: (u64, u64), ys: (u64, u64), paint: Paint) {
+    let coverage: Vec<f64> = Vec.filled(img.size.width, 0.0)
+    let edges: Vec<f64> = []
+    for y in ys.0..ys.1 {
+        for scan in 0..SCANS {
+            crossings(points, y.to_f64() + (scan.to_f64() + 0.5) / SCANS.to_f64(), mut edges)
+            for i in 0..edges.len() / 2 {
+                let from = edges[2 * i]
+                let to = edges[2 * i + 1]
+                let inside = pixels_between(from, to, img.size.width)
+                for x in inside.0..inside.1 { coverage[x] += covered(from, to, x) / SCANS.to_f64() }
+            }
+        }
+        for x in xs.0..xs.1 {
+            dab(mut img, x, y, paint, std.f64.min(coverage[x], 1.0))
+            coverage[x] = 0.0
+        }
+    }
+}

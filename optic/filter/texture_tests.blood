@@ -1,0 +1,41 @@
+namespace optic
+
+test "noise tiles across both axes for every octave" {
+    let noise = Noise.new(std.u32.MAX, 7, 9, 10, .Folded)?
+    for i in 0..11u64 {
+        let t = i.to_f64() / 10.0
+        assert noise.at(0.0, t) == noise.at(1.0, t) && noise.at(t, 0.0) == noise.at(t, 1.0)
+    }
+    assert (try Noise.new(1, 0, 1, 1, .Smooth)) is .Err(e) && e is .OutOfRange { .. }
+    assert (try Noise.new(1, 1, 1, 11, .Smooth)) is .Err(e) && e is .OutOfRange { .. }
+}
+
+test "a texture repeats for its seed and respects opacity" {
+    let blank = Image.filled(Size { width: 4, height: 4 }, CLEAR)?
+    let stops = Stops.parse("0:000000,1:ff0000")?
+    let one = blank.clone()
+    one.texture(Noise.new(25, 3, 2, 3, .Smooth)?, stops, Blend { opacity: Fraction(0.5) })
+    let same = blank.clone()
+    same.texture(Noise.new(25, 3, 2, 3, .Smooth)?, stops, Blend { opacity: Fraction(0.5) })
+    assert one == same && one.at(1, 1).a == 128 && one.at(2, 2).r != one.at(1, 2).r && one.at(1, 2).g == 0
+}
+
+test "a halftone replaces color by ink and paper and keeps coverage" {
+    let img = row_of(["00000080", "ffffff"])?
+    img.halftone(Halftone.new(8.0, 15.0, Color.parse("12345680")?, Color.parse("ffeedd")?)?, .Linear)
+    assert img == row_of(["12345640", "ffeedd"])?
+}
+
+test "a halftone keeps the average of a flat tone" {
+    let img = Image.filled(Size { width: 24, height: 24 }, Color.parse("808080")?)?
+    img.halftone(Halftone.new(6.0, 30.0, Color.parse("000000")?, Color.parse("ffffff")?)?, .Srgb)
+    let sum: u64 = 0
+    for c in img.pixels() { sum += c.r.to_u64() }
+    assert sum / 576 > 125 && sum / 576 < 131
+}
+
+test "grain shifts all channels alike" {
+    let img = Image.filled(Size { width: 4, height: 2 }, Color.parse("66778833")?)?
+    img.grain(51, Fraction(0.1))
+    for c in img.pixels() { assert c.g - c.r == 17 && c.b - c.g == 17 && c.a == 51 }
+}

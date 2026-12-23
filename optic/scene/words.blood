@@ -1,0 +1,46 @@
+namespace optic.scene
+
+pub struct Words {
+    priv words: Vec<str>
+    priv at: u64 = 1
+}
+
+pub fn Words.new(move words: Vec<str>) -> Words { Words { words } }
+
+pub fn Words.has_more(w: Words) -> bool { w.at < w.words.len() }
+
+pub fn Words.misused(w: Words) -> Problem { .Usage(w.words[0].clone()) }
+
+pub fn Words.next<T: cli.Value>(mut w: Words) -> T fails { Problem } {
+    if !w.has_more() { fail w.misused() }
+    w.at += 1
+    read(w.words[w.at - 1])?
+}
+
+priv fn read<T: cli.Value>(word: str) -> T fails { Problem } {
+    try { T.read([word.clone()])? } catch {
+        cli.ValueError { text, expected, .. } => fail .BadWord { text: text.clone(), expected: expected.clone() },
+    }
+}
+
+pub fn Words.number(mut w: Words) -> f64 fails { Problem } {
+    let value: f64 = w.next()?
+    if !(value.abs() <= optic.MAX_NUMBER) {
+        fail .BadWord { text: w.words[w.at - 1].clone(), expected: "a number up to a million" }
+    }
+    value
+}
+
+pub fn Words.point(mut w: Words) -> optic.Point fails { Problem } {
+    let x = w.number()?
+    optic.Point { x, y: w.number()? }
+}
+
+pub fn Words.size(mut w: Words) -> optic.Size fails { Problem } {
+    let width: u64 = w.next()?
+    optic.Size { width, height: w.next()? }
+}
+
+pub fn Words.finish(w: Words) fails { Problem } {
+    if w.has_more() { fail w.misused() }
+}

@@ -1,0 +1,44 @@
+namespace optic
+
+@derive(Copy)
+pub struct Grade {
+    priv gain: f64
+    priv contrast: f64
+    priv chroma: Point
+}
+
+priv const MIDDLE_GRAY: f64 = 0.18
+
+pub fn Grade.new(exposure: f64, contrast: f64, saturation: f64, hue: f64) -> Grade fails { Error } {
+    let radians = within("hue", hue, -360.0, 360.0)? * std.f64.PI / 180.0
+    let amount = within("saturation", saturation, 0.0, 8.0)?
+    Grade {
+        gain: within("exposure", exposure, -16.0, 16.0)?.exp2()
+        contrast: within("contrast", contrast, 0.01, 8.0)?
+        chroma: Point { x: amount * radians.cos(), y: amount * radians.sin() }
+    }
+}
+
+pub fn Grade.exposed(grade: Grade, stops: f64) -> Grade { Grade { gain: grade.gain * stops.exp2(), ..grade } }
+
+priv fn Grade.tone(grade: Grade, light: f64) -> f64 {
+    let v = light * grade.gain
+    std.f64.min(1.0, if grade.contrast == 1.0 { v } else { MIDDLE_GRAY * (v / MIDDLE_GRAY).pow(grade.contrast) })
+}
+
+pub fn Grade.apply(grade: Grade, c: Color) -> Color {
+    let linear = c.rgb()
+    let toned = Rgb { r: grade.tone(linear.r), g: grade.tone(linear.g), b: grade.tone(linear.b) }
+    let turn = grade.chroma
+    let graded = if turn.x == 1.0 && turn.y == 0.0 {
+        toned
+    } else {
+        let lab = toned.lab()
+        Lab { light: lab.light, a: lab.a * turn.x - lab.b * turn.y, b: lab.a * turn.y + lab.b * turn.x }.displayable()
+    }
+    Color { r: Space.Linear.encode(graded.r), g: Space.Linear.encode(graded.g), b: Space.Linear.encode(graded.b), a: c.a }
+}
+
+pub fn Image.grade(mut img: Image, grade: Grade) {
+    img.repaint { _, _, c => grade.apply(c) }
+}

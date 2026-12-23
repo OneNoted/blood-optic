@@ -1,0 +1,67 @@
+namespace optic
+
+@derive(Copy)
+pub struct Lab {
+    pub light: f64
+    pub a: f64
+    pub b: f64
+}
+
+@derive(Copy)
+pub struct Rgb {
+    pub r: f64
+    pub g: f64
+    pub b: f64
+}
+
+pub fn Color.rgb(c: Color) -> Rgb {
+    Rgb { r: Space.Linear.decode(c.r), g: Space.Linear.decode(c.g), b: Space.Linear.decode(c.b) }
+}
+
+pub fn Rgb.lab(c: Rgb) -> Lab {
+    let l = (0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b).cbrt()
+    let m = (0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b).cbrt()
+    let s = (0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b).cbrt()
+    Lab {
+        light: 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
+        a: 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+        b: 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    }
+}
+
+pub fn Lab.rgb(c: Lab) -> Rgb {
+    let l = cube(c.light + 0.3963377774 * c.a + 0.2158037573 * c.b)
+    let m = cube(c.light - 0.1055613458 * c.a - 0.0638541728 * c.b)
+    let s = cube(c.light - 0.0894841775 * c.a - 1.2914855480 * c.b)
+    Rgb {
+        r: 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+        g: -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
+        b: -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    }
+}
+
+priv fn cube(x: f64) -> f64 { x * x * x }
+
+pub fn Rgb.is_displayable(c: Rgb) -> bool {
+    std.f64.min(c.r, std.f64.min(c.g, c.b)) >= -0.000001 && std.f64.max(c.r, std.f64.max(c.g, c.b)) <= 1.000001
+}
+
+priv fn Lab.with_chroma(c: Lab, factor: f64) -> Lab { Lab { light: c.light, a: c.a * factor, b: c.b * factor } }
+
+pub fn Lab.displayable(c: Lab) -> Rgb {
+    let rgb = c.rgb()
+    if rgb.is_displayable() { return rgb }
+    let low = 0.0
+    let high = 1.0
+    for _ in 0..12u64 {
+        let middle = (low + high) * 0.5
+        if c.with_chroma(middle).rgb().is_displayable() { low = middle } else { high = middle }
+    }
+    c.with_chroma(low).rgb()
+}
+
+pub fn Color.difference(c: Color, other: Color) -> f64 {
+    let p = c.rgb().lab()
+    let q = other.rgb().lab()
+    ((p.light - q.light).pow(2.0) + (p.a - q.a).pow(2.0) + (p.b - q.b).pow(2.0)).sqrt()
+}

@@ -1,0 +1,86 @@
+namespace optic
+
+pub type Fraction = f64 where self >= 0.0 && self <= 1.0
+
+impl cli.Value for Fraction {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let text = texts.pop() ?? ""
+        let value = std.num.parse_f64(text) ?? std.f64.NAN
+        Fraction.check(value) ?? fail cli.ValueError { text, expected: "a number from 0 to 1" }
+    }
+    fn choices() -> Vec<str> { [] }
+}
+
+@derive(Copy, Eq, Show, cli.Value)
+pub enum Mode {
+    Normal
+    Multiply
+    Screen
+    Overlay
+    HardLight
+    Difference
+    Lighten
+    Darken
+    Exclusion
+}
+
+priv fn Mode.mix(mode: Mode, below: f64, above: f64) -> f64 {
+    match mode {
+        .Normal => above,
+        .Multiply => below * above,
+        .Screen => below + above - below * above,
+        .Overlay => Mode.HardLight.mix(above, below),
+        .HardLight => if above <= 0.5 { 2.0 * below * above } else { 1.0 - 2.0 * (1.0 - below) * (1.0 - above) },
+        .Difference => (below - above).abs(),
+        .Lighten => std.f64.max(below, above),
+        .Darken => std.f64.min(below, above),
+        .Exclusion => below + above - 2.0 * below * above,
+    }
+}
+
+pub const OPAQUE: Fraction = 1.0
+
+@derive(Copy)
+pub struct Blend {
+    pub mode: Mode = .Normal
+    pub opacity: Fraction = OPAQUE
+    pub space: Space = .Linear
+}
+
+pub fn Blend.over(blend: Blend, below: Color, above: Color, coverage: f64) -> Color {
+    let top = unit(above.a) * (blend.opacity * coverage)
+    if top <= 0.0 { return below }
+    let bottom = unit(below.a)
+    let alpha = top + bottom * (1.0 - top)
+    let share = top / alpha
+    Color {
+        r: blend.channel(below.r, above.r, bottom, share)
+        g: blend.channel(below.g, above.g, bottom, share)
+        b: blend.channel(below.b, above.b, bottom, share)
+        a: byte(alpha)
+    }
+}
+
+priv fn Blend.channel(blend: Blend, below: u8, above: u8, overlap: f64, share: f64) -> u8 {
+    let a = blend.space.decode(below)
+    let b = blend.space.decode(above)
+    let mixed = b + overlap * (blend.mode.mix(a, b) - b)
+    blend.space.encode(a + (mixed - a) * share)
+}
+
+pub fn Image.composite(mut img: Image, top: Image, left: i32, upper: i32, blend: Blend) {
+    let xs = overlap(left, top.size.width, img.size.width)
+    let ys = overlap(upper, top.size.height, img.size.height)
+    for y in ys.0..ys.1 {
+        for x in xs.0..xs.1 {
+            let above = top.at((x.to_i64() - left.to_i64()).to_u64(), (y.to_i64() - upper.to_i64()).to_u64())
+            img.set(x, y, blend.over(img.at(x, y), above, 1.0))
+        }
+    }
+}
+
+priv fn overlap(offset: i32, length: u64, limit: u64) -> (u64, u64) {
+    let end = std.num.clamp(offset.to_i64() + length.to_i64(), 0, limit.to_i64())
+    (std.num.clamp(offset.to_i64(), 0, end).to_u64(), end.to_u64())
+}

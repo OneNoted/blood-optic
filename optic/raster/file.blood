@@ -1,0 +1,36 @@
+namespace optic
+
+pub fn Image.decode(bytes: [u8]) -> Image fails { Error } {
+    let source = try { image.decode(bytes, image.Caps { max_pixels: MAX_PIXELS })? } catch {
+        image.Error.Malformed => fail .Damaged,
+        image.Error.Unsupported => fail .UnknownFormat,
+        image.Error.PixelLimit { w, h } => fail .BadSize(Size { width: w.to_u64(), height: h.to_u64() }),
+    }
+    let p = source.pixels
+    let pixels = [Color { r: p[4 * i], g: p[4 * i + 1], b: p[4 * i + 2], a: p[4 * i + 3] } for i in 0..p.len() / 4]
+    Image.from_pixels(Size { width: source.w.to_u64(), height: source.h.to_u64() }, pixels)?
+}
+
+pub fn Image.encode(img: Image, format: image.Format) -> Vec<u8> fails { Error } {
+    let raster = image.Image { w: img.size.width.to_u32(), h: img.size.height.to_u32(), pixels: rgba_bytes(img.pixels) }
+    try {
+        match format {
+            .Png => image.png_encode(raster)?,
+            .Jpeg => image.jpeg_encode(image.flatten_rgba(raster, WHITE)?, JPEG_QUALITY)?,
+            .Gif => image.gif_encode(raster)?,
+            .Webp => image.webp_encode(raster)?,
+            .Bmp => image.bmp_encode(raster)?,
+            .Qoi => image.qoi_encode(raster)?,
+            .Ppm => image.ppm_encode(image.flatten_rgba(raster, WHITE)?)?,
+        }
+    } catch { _ => fail .Unencodable }
+}
+
+priv const WHITE: u32 = 0xffffff
+priv const JPEG_QUALITY: u32 = 92
+
+pub fn rgba_bytes(pixels: [Color]) -> Vec<u8> {
+    let bytes: Vec<u8> = Vec.with_capacity(pixels.len() * 4)
+    for c in pixels { bytes.push_bytes([c.r, c.g, c.b, c.a]) }
+    bytes
+}

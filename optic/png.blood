@@ -1,0 +1,178 @@
+namespace optic.png
+
+priv const TRUECOLOR: u8 = 6
+priv const INDEXED: u8 = 3
+
+pub struct Writer {
+    priv out: Vec<u8>
+    priv sequence: u32 = 0
+}
+
+priv fn open(size: optic.Size, depth: u8, kind: u8, interlaced: bool) -> Writer {
+    let w = Writer { out: b"\x89PNG\r\n\x1a\n" }
+    let header: Vec<u8> = []
+    header.push_u32_be(size.width.to_u32())
+    header.push_u32_be(size.height.to_u32())
+    header.push_bytes([depth, kind, 0, 0, if interlaced { 1 } else { 0 }])
+    chunk(mut w, b"IHDR", header)
+    w
+}
+
+priv fn chunk(mut w: Writer, tag: [u8; 4], body: [u8]) {
+    w.out.push_u32_be(body.len().to_u32())
+    let start = w.out.len()
+    w.out.push_bytes(tag)
+    w.out.push_bytes(body)
+    let checksum = std.hash.crc32(w.out.view_of()[start..])
+    w.out.push_u32_be(checksum)
+}
+
+priv fn Writer.pixels(mut w: Writer, rows: [u8]) { chunk(mut w, b"IDAT", std.compress.deflate.deflate_zlib(rows)) }
+
+pub fn Writer.finish(move w: Writer) -> Vec<u8> {
+    chunk(mut w, b"IEND", [])
+    move w.out
+}
+
+priv fn push_filtered(mut out: Vec<u8>, row: Vec<u8>, above: Vec<u8>) {
+    let line = Vec.zeroed_u8(row.len() + 1)
+    image.png.filter_row(row, above, false, mut line)
+    out.push_bytes(line)
+}
+
+pub fn Writer.animation(size: optic.Size, frames: u32, plays: u32) -> Writer {
+    let w = open(size, 8, TRUECOLOR, false)
+    let control: Vec<u8> = []
+    control.push_u32_be(frames)
+    control.push_u32_be(plays)
+    chunk(mut w, b"acTL", control)
+    w
+}
+
+pub fn Writer.frame(mut w: Writer, img: optic.Image, area: optic.Rect, fps: u8) {
+    let first = w.sequence == 0
+    let size = area.size()
+    let control: Vec<u8> = []
+    control.push_u32_be(w.next_sequence())
+    control.push_u32_be(size.width.to_u32())
+    control.push_u32_be(size.height.to_u32())
+    control.push_u32_be(area.left.to_u32())
+    control.push_u32_be(area.top.to_u32())
+    control.push_u16_be(1)
+    control.push_u16_be(fps.to_u16())
+    control.push_bytes([0, 0])
+    chunk(mut w, b"fcTL", control)
+    let rows: Vec<u8> = []
+    let above: Vec<u8> = []
+    for y in area.top..area.bottom {
+        let row = optic.rgba_bytes(img.row(y)[area.left..area.right])
+        push_filtered(mut rows, row, above)
+        above = move row
+    }
+    if first { return w.pixels(rows) }
+    let data: Vec<u8> = []
+    data.push_u32_be(w.next_sequence())
+    let _ = std.compress.deflate.deflate_zlib_into(rows, mut data)
+    chunk(mut w, b"fdAT", data)
+}
+
+priv fn Writer.next_sequence(mut w: Writer) -> u32 {
+    w.sequence += 1
+    w.sequence - 1
+}
+
+@derive(Copy)
+priv struct Pass {
+    left: u64
+    top: u64
+    dx: u64
+    dy: u64
+}
+
+priv const ADAM7: [Pass; 7] = [
+    Pass { left: 0, top: 0, dx: 8, dy: 8 },
+    Pass { left: 4, top: 0, dx: 8, dy: 8 },
+    Pass { left: 0, top: 4, dx: 4, dy: 8 },
+    Pass { left: 2, top: 0, dx: 4, dy: 4 },
+    Pass { left: 0, top: 2, dx: 2, dy: 4 },
+    Pass { left: 1, top: 0, dx: 2, dy: 2 },
+    Pass { left: 0, top: 1, dx: 1, dy: 2 },
+]
+
+priv fn steps(from: u64, length: u64, step: u64) -> u64 {
+    if from >= length { 0 } else { (length - from + step - 1) / step }
+}
+
+pub fn encode_interlaced(img: optic.Image) -> Vec<u8> {
+    let size = img.size()
+    let rows: Vec<u8> = []
+    for pass in ADAM7 {
+        let columns = steps(pass.left, size.width, pass.dx)
+        if columns == 0 { continue }
+        let above: Vec<u8> = []
+        for j in 0..steps(pass.top, size.height, pass.dy) {
+            let line = img.row(pass.top + j * pass.dy)
+            let picked: Vec<optic.Color> = [line[pass.left + i * pass.dx] for i in 0..columns]
+            let row = optic.rgba_bytes(picked)
+            push_filtered(mut rows, row, above)
+            above = move row
+        }
+    }
+    let w = open(size, 8, TRUECOLOR, true)
+    w.pixels(rows)
+    w.finish()
+}
+
+pub fn encode_indexed(img: optic.Image) -> Vec<u8> fails { optic.Error } {
+    let palette: Map<optic.Color, u8> = Map.new()
+    let indices: Vec<u8> = Vec.with_capacity(img.pixels().len())
+    for color in img.pixels() {
+        if palette.lookup(color) is .Some(index) {
+            indices.push(index)
+            continue
+        }
+        if palette.len() == 256 { fail .TooManyColors }
+        let index = palette.len().to_u8()
+        palette.insert(color, index)
+        indices.push(index)
+    }
+    let depth = index_depth(palette.len())
+    let w = open(img.size(), depth.to_u8(), INDEXED, false)
+    w.palette(palette.keys_view())
+    w.pixels(packed_rows(indices, img.size().width, depth))
+    w.finish()
+}
+
+priv fn Writer.palette(mut w: Writer, colors: [optic.Color]) {
+    let rgb: Vec<u8> = []
+    let alpha: Vec<u8> = []
+    let translucent: u64 = 0
+    for color in colors {
+        rgb.push_bytes([color.r, color.g, color.b])
+        alpha.push(color.a)
+        if color.a < 255 { translucent = alpha.len() }
+    }
+    chunk(mut w, b"PLTE", rgb)
+    if translucent > 0 { chunk(mut w, b"tRNS", alpha.view_of()[..translucent]) }
+}
+
+priv fn index_depth(colors: u64) -> u64 {
+    if colors <= 2 { 1 } else if colors <= 4 { 2 } else if colors <= 16 { 4 } else { 8 }
+}
+
+priv fn packed_rows(indices: Vec<u8>, width: u64, depth: u64) -> Vec<u8> {
+    let rows: Vec<u8> = []
+    for y in 0..indices.len() / width {
+        rows.push(0)
+        let packed: u64 = 0
+        for x in 0..width {
+            let place = x * depth % 8
+            packed |= indices[y * width + x].to_u64() << (8 - depth - place)
+            if place + depth == 8 || x + 1 == width {
+                rows.push(packed.to_u8())
+                packed = 0
+            }
+        }
+    }
+    rows
+}

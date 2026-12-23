@@ -1,0 +1,87 @@
+namespace optic
+
+priv const EVERY_MODE: [Mode; 9] = [
+    .Normal, .Multiply, .Screen, .Overlay, .HardLight, .Difference, .Lighten, .Darken, .Exclusion,
+]
+
+test "half white over black tells linear light from encoded sRGB" {
+    let black = Color.parse("000000")?
+    let white = Color.parse("ffffff")?
+    assert Blend {}.over(black, white, 0.5) == Color.parse("bcbcbc")?
+    assert Blend { space: .Srgb }.over(black, white, 0.5) == Color.parse("808080")?
+}
+
+test "hidden color never shows" {
+    let hidden = Color.parse("ff000000")?
+    let blue = Color.parse("0000ff80")?
+    assert Blend {}.over(hidden, blue, 0.5) == Color.parse("0000ff40")?
+    assert Blend {}.over(blue, hidden, 1.0) == blue
+    assert Blend { space: .Srgb }.over(Color.parse("ff000080")?, blue, 1.0) == Color.parse("5500aac0")?
+}
+
+test "a mode acts only where the layers overlap" {
+    let red = Color.parse("ff0000")?
+    let blue = Color.parse("0000ff")?
+    let multiply = Blend { mode: .Multiply, space: .Srgb }
+    assert multiply.over(red, blue, 1.0) == Color.parse("000000")?
+    assert multiply.over(Color.parse("ff000080")?, blue, 1.0) == Color.parse("00007f")?
+    assert multiply.over(Color.parse("ff000000")?, blue, 1.0) == blue
+    assert Blend { mode: .Screen, space: .Srgb }.over(red, blue, 1.0) == Color.parse("ff00ff")?
+}
+
+test "every mode mixes like its formula in both spaces" {
+    verify.property(seed: 217, trials: 1500) { mut t =>
+        let below = any_color(mut t)
+        let above = any_color(mut t)
+        for mode in EVERY_MODE {
+            for space in [Space.Linear, Space.Srgb] {
+                let mixed = Blend { mode, opacity: Fraction(0.73), space }.over(below, above, 1.0)
+                if differ_by(mixed, by_formula(below, above, mode, space), 0) { return false }
+            }
+        }
+        true
+    }
+}
+
+priv fn by_formula(below: Color, above: Color, mode: Mode, space: Space) -> Color {
+    let a = unit(below.a)
+    let b = unit(above.a) * 0.73
+    if b == 0.0 { return below }
+    let alpha = a + b - a * b
+    let mixed = [
+        (space.decode(x) * a * (1.0 - b) + space.decode(y) * b * (1.0 - a) + formula(mode, space.decode(x), space.decode(y)) * a * b) / alpha
+        for (x, y) in [(below.r, above.r), (below.g, above.g), (below.b, above.b)]
+    ]
+    Color { r: space.encode(mixed[0]), g: space.encode(mixed[1]), b: space.encode(mixed[2]), a: byte(alpha) }
+}
+
+priv fn formula(mode: Mode, a: f64, b: f64) -> f64 {
+    match mode {
+        .Normal => b,
+        .Multiply => a * b,
+        .Screen => 1.0 - (1.0 - a) * (1.0 - b),
+        .Overlay => if a < 0.5 { 2.0 * a * b } else { 1.0 - 2.0 * (1.0 - a) * (1.0 - b) },
+        .HardLight => if b < 0.5 { 2.0 * a * b } else { 1.0 - 2.0 * (1.0 - a) * (1.0 - b) },
+        .Difference => std.f64.max(a - b, b - a),
+        .Lighten => if a > b { a } else { b },
+        .Darken => if a > b { b } else { a },
+        .Exclusion => a * (1.0 - b) + b * (1.0 - a),
+    }
+}
+
+test "layers are clipped at every side" {
+    let base = Image.filled(Size { width: 3, height: 3 }, Color.parse("000000")?)?
+    let top = Image.filled(Size { width: 2, height: 2 }, Color.parse("ffffff")?)?
+    top.set(1, 0, Color.parse("ff0000")?)
+    let untouched = base.clone()
+    let outside: [(i32, i32); 5] = [(-2, 0), (3, 0), (0, -2), (0, 3), (std.i32.MIN, std.i32.MAX)]
+    for (x, y) in outside { base.composite(top, x, y, Blend {}) }
+    assert base == untouched
+    base.composite(top, -1, 2, Blend { opacity: Fraction(0.5) })
+    assert base.at(0, 2) == Color.parse("bc0000")? && base.at(1, 2) == Color.parse("000000")?
+}
+
+test "opacity is a number from 0 to 1" {
+    assert cli.Value.read<Fraction>(["0.25"])? == 0.25
+    for text in ["nan", "2", "-0.1", "half", ""] { assert (try cli.Value.read<Fraction>([text.clone()])).is_err() }
+}

@@ -1,0 +1,60 @@
+namespace optic
+
+@derive(Copy, Eq, Show)
+pub struct Point {
+    pub x: f64
+    pub y: f64
+}
+
+pub fn Point.plus(p: Point, q: Point) -> Point { Point { x: p.x + q.x, y: p.y + q.y } }
+
+pub fn Point.minus(p: Point, q: Point) -> Point { Point { x: p.x - q.x, y: p.y - q.y } }
+
+pub fn Point.times(p: Point, factor: f64) -> Point { Point { x: p.x * factor, y: p.y * factor } }
+
+pub fn Point.dot(p: Point, q: Point) -> f64 { p.x * q.x + p.y * q.y }
+
+pub fn Point.length(p: Point) -> f64 { p.dot(p).sqrt() }
+
+pub fn Point.distance_to_line(p: Point, from: Point, to: Point) -> f64 {
+    let along = to.minus(from)
+    let offset = p.minus(from)
+    let norm = along.dot(along)
+    if norm == 0.0 { return offset.length() }
+    let t = std.f64.clamp(offset.dot(along) / norm, 0.0, 1.0)
+    offset.minus(along.times(t)).length()
+}
+
+pub fn direction(degrees: f64) -> Point {
+    let turn = degrees - (degrees / 360.0).floor() * 360.0
+    if turn == 0.0 { return Point { x: 1.0, y: 0.0 } }
+    if turn == 90.0 { return Point { x: 0.0, y: 1.0 } }
+    if turn == 180.0 { return Point { x: -1.0, y: 0.0 } }
+    if turn == 270.0 { return Point { x: 0.0, y: -1.0 } }
+    let radians = turn * std.f64.PI / 180.0
+    Point { x: radians.cos(), y: radians.sin() }
+}
+
+pub fn ease(t: f64) -> f64 { t * t * t * (t * (t * 6.0 - 15.0) + 10.0) }
+
+pub fn Point.parse(text: str) -> Point fails { cli.ValueError } {
+    let v = numbers(text, 2, "two numbers X,Y")?
+    Point { x: v[0], y: v[1] }
+}
+
+priv fn numbers(text: str, count: u64, expected: str) -> Vec<f64> fails { cli.ValueError } {
+    let values = [std.num.parse_f64(part) ?? std.f64.NAN for part in text.split(",")]
+    for v in values {
+        if !(v.abs() <= MAX_NUMBER) { fail cli.ValueError { text: text.clone(), expected: expected.clone() } }
+    }
+    if values.len() != count { fail cli.ValueError { text: text.clone(), expected: expected.clone() } }
+    values
+}
+
+pub const MAX_NUMBER: f64 = 1_000_000.0
+
+impl cli.Value for Point {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } { Point.parse(texts.pop() ?? "")? }
+    fn choices() -> Vec<str> { [] }
+}

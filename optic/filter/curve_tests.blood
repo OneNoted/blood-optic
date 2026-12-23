@@ -1,0 +1,18 @@
+namespace optic
+
+test "a curve never overshoots its knots" {
+    let curve = Curve.parse("0.1:0.2,0.2:0.22,0.25:0.7,0.9:0.8")?
+    assert curve.table[0] == 51 && curve.table[255] == 204
+    for i in 1..256u64 { assert curve.table[i] >= curve.table[i - 1] }
+}
+
+test "a curve touches only its target" {
+    let img = Image.filled(Size { width: 1, height: 1 }, Color.parse("33669980")?)?
+    img.curve(.Green, Curve.parse("0:1,1:0")?)
+    img.curve(.Alpha, Curve.parse("0:0,1:0.5")?)
+    assert img.at(0, 0) == Color.parse("33999940")?
+}
+
+test "knots rise and stay within 0 to 1" {
+    for text in ["", "0:0", "0:0,0:1", "0.5:0,0.4:1", "0:0,1:2", "0:nan,1:1"] { assert (try Curve.parse(text)).is_err() }
+}

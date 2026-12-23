@@ -1,0 +1,85 @@
+namespace optic
+
+@derive(Copy, Eq)
+priv struct Stop {
+    at: f64
+    color: Color
+}
+
+@derive(Eq)
+pub struct Stops { priv stops: Vec<Stop> }
+
+pub fn Stops.parse(text: str) -> Stops fails { cli.ValueError } {
+    let refused = cli.ValueError { text: text.clone(), expected: "stops such as 0:102040,0.5:ff8040,1:ffffff" }
+    let stops: Vec<Stop> = []
+    for field in text.split(",") {
+        let pair = field.split_once(":") ?? fail refused
+        let at = std.num.parse_f64(pair.before) ?? fail refused
+        let last = if stops.len() == 0 { -1.0 } else { stops[stops.len() - 1].at }
+        if !(at >= 0.0 && at <= 1.0 && at > last) { fail refused }
+        stops.push(Stop { at, color: Color.parse(pair.after)? })
+    }
+    if stops.len() < 2 { fail refused }
+    Stops { stops }
+}
+
+impl cli.Value for Stops {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } { Stops.parse(texts.pop() ?? "")? }
+    fn choices() -> Vec<str> { [] }
+}
+
+pub fn Stops.at(ramp: Stops, t: f64, space: Space) -> Color {
+    let before = ramp.stops[0]
+    for stop in ramp.stops {
+        if t <= stop.at {
+            let width = stop.at - before.at
+            return if width > 0.0 { before.color.fade(stop.color, (t - before.at) / width, space) } else { stop.color }
+        }
+        before = stop
+    }
+    before.color
+}
+
+pub enum Brush {
+    Solid { color: Color }
+    Linear { origin: Point, step: Point, start: f64, stops: Stops, space: Space }
+    Radial { center: Point, radius: f64, stops: Stops, space: Space }
+}
+
+pub fn Brush.between(from: Point, to: Point, move stops: Stops, space: Space) -> Brush fails { Error } {
+    let along = to.minus(from)
+    let norm = along.dot(along)
+    if norm < 1e-12 { fail .FlatGradient }
+    .Linear { origin: from, step: Point { x: along.x / norm, y: along.y / norm }, start: 0.0, stops, space }
+}
+
+pub fn Brush.around(center: Point, radius: f64, move stops: Stops, space: Space) -> Brush fails { Error } {
+    .Radial { center, radius: positive("gradient radius", radius)?, stops, space }
+}
+
+pub fn Brush.across(size: Size, degrees: f64, move stops: Stops, space: Space) -> Brush {
+    let along = direction(degrees)
+    let span = along.x.abs() * (size.width - 1).to_f64() + along.y.abs() * (size.height - 1).to_f64()
+    let step = if span < 1e-9 { Point { x: 0.0, y: 0.0 } } else { Point { x: along.x / span, y: along.y / span } }
+    let origin = Point { x: size.width.to_f64() * 0.5, y: size.height.to_f64() * 0.5 }
+    .Linear { origin, step, start: 0.5, stops, space }
+}
+
+pub fn Brush.at(brush: Brush, x: u64, y: u64) -> Color {
+    let center = Point { x: x.to_f64() + 0.5, y: y.to_f64() + 0.5 }
+    match brush {
+        .Solid(color) => color,
+        .Linear { origin, step, start, stops, space } => stops.at(start + center.minus(origin).dot(step), space),
+        .Radial { center: middle, radius, stops, space } => stops.at(center.minus(middle).length() / radius, space),
+    }
+}
+
+pub struct Paint {
+    pub brush: Brush = .Solid(Color { r: 0, g: 0, b: 0 })
+    pub blend: Blend = Blend {}
+}
+
+priv fn dab(mut img: Image, x: u64, y: u64, paint: Paint, coverage: f64) {
+    if coverage > 0.0 { img.set(x, y, paint.blend.over(img.at(x, y), paint.brush.at(x, y), coverage)) }
+}

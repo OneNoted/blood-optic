@@ -1,0 +1,33 @@
+namespace optic
+
+priv fn ramped(size: Size, brush: Brush) -> Image fails { Error } {
+    let img = Image.filled(size, CLEAR)?
+    img.repaint { x, y, _ => brush.at(x, y) }
+    img
+}
+
+test "a gradient across an image starts and ends at its outer pixels" {
+    let size = Size { width: 3, height: 1 }
+    let img = ramped(size, Brush.across(size, 0.0, Stops.parse("0:ff000000,1:0000ff")?, .Linear))?
+    assert img.at(0, 0) == Color.parse("ff000000")? && img.at(1, 0) == Color.parse("0000ff80")? && img.at(2, 0) == Color.parse("0000ff")?
+    let dot = Size { width: 1, height: 1 }
+    let middle = ramped(dot, Brush.across(dot, 33.0, Stops.parse("0:000000,0.5:ff0000,1:ffffff")?, .Linear))?
+    assert middle.at(0, 0) == Color.parse("ff0000")?
+}
+
+test "a radial gradient measures from pixel centers and holds its last color" {
+    let brush = Brush.around(Point { x: 1.5, y: 1.5 }, 1.0, Stops.parse("0:ffffff,1:000000")?, .Linear)?
+    assert brush.at(1, 1) == Color.parse("ffffff")? && brush.at(0, 0) == Color.parse("000000")?
+}
+
+test "stops rise from 0 to 1" {
+    for text in ["", "0:ffffff", "0.5:ffffff,0.4:000000", "0:ffffff,0:000000", "0:ffffff,2:000000", "nan:ffffff,1:000000", "0:ffffff,1:red"] {
+        assert (try Stops.parse(text)).is_err()
+    }
+}
+
+test "a gradient needs a length" {
+    let at = Point { x: 4.0, y: 4.0 }
+    assert (try Brush.between(at, at, Stops.parse("0:ffffff,1:000000")?, .Srgb)) is .Err(e) && e is .FlatGradient
+    assert (try Brush.around(at, 0.0, Stops.parse("0:ffffff,1:000000")?, .Srgb)) is .Err(e) && e is .NotPositive(_)
+}

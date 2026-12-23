@@ -1,0 +1,102 @@
+namespace optic.scene
+
+priv fn drawn(source: str) -> optic.Image fails { Error } { Scene.parse(source)?.render(0, Map.new())? }
+
+priv fn refusal(source: str) -> str {
+    try {
+        let _ = drawn(source)?
+        "accepted"
+    } catch { error => error.message() }
+}
+
+priv fn hex(img: optic.Image, x: u64, y: u64) -> str { img.at(x, y).hex() }
+
+test "commands may be indented and end in a carriage return" {
+    let img = drawn("  canvas\t2 1  00000000\r\n\r\n\tfill  #FFFFFF\r\nrect 0 0 1 1\r\n")?
+    assert hex(img, 0, 0) == "ffffffff" && hex(img, 1, 0) == "00000000"
+}
+
+test "every command of the syntax list is understood" {
+    let lines = syntax().lines()
+    assert lines.len() == FORMS.len()
+    for (name, _) in FORMS {
+        let message = refusal("canvas 1 1 000000\n$name")
+        assert !message.contains("unknown command")
+    }
+}
+
+test "problems name their line and what was expected" {
+    assert refusal("canvas 3 2 000000\n\nrect 0 1 2") == "line 3: usage: rect X Y WIDTH HEIGHT"
+    assert refusal("canvas 1 1 000000\nend 4") == "line 2: usage: end"
+    assert refusal("canvas 1 1 000000\nfill red") == "line 2: expected a color such as ff8040 or ff804080, found 'red'"
+    assert refusal("canvas 1 1 000000\nmode dodge").starts_with("line 2: expected ")
+    assert refusal("canvas 1 1 000000\nblur 40 clear") == "line 2: blur sigma must be 0.1 to 32.0"
+    assert refusal("canvas 1 1 000000\npath M 0 0 C 1 1 2 2").starts_with("line 2: usage: path M X Y")
+    assert refusal("canvas 1 1 000000\nsquircle 4") == "line 2: unknown command: squircle"
+    assert refusal("canvas 0 1 000000").starts_with("line 1: invalid image size 0x1")
+}
+
+test "a scene has one canvas, and it comes first" {
+    assert refusal("") == "the scene has no canvas"
+    assert refusal("fill ffffff") == "line 1: the first command must be canvas WIDTH HEIGHT COLOR"
+    assert refusal("canvas 1 1 000000\ncanvas 1 1 000000") == "line 2: the scene already has a canvas"
+    assert refusal("canvas 1 1 000000\ntimeline 24 2 0") == "line 2: timeline must be the first command, and appear once"
+}
+
+test "layers must open before they close" {
+    assert refusal("canvas 1 1 000000\nbegin normal 1\nfill aa0000") == "line 2: begin without end"
+    assert refusal("canvas 1 1 000000\nend") == "line 2: end without begin"
+}
+
+test "rectangles use the current mode, opacity and space" {
+    let img = drawn("canvas 2 2 000000\nspace srgb\nmode screen\nopacity 0.5\nfill ffffff\nrect -1 -2 2 4")?
+    assert hex(img, 0, 0) == "808080ff" && hex(img, 1, 0) == "000000ff"
+}
+
+test "a gradient brush keeps the space it was made in" {
+    let img = drawn("canvas 3 2 000000\nspace srgb\nlinear 0.5 0 2.5 0 0:000000,1:ffffff\nspace linear\nrect 0 0 3 2\nfill abcd00\nrect 2 1 1 1")?
+    assert hex(img, 1, 1) == "808080ff" && hex(img, 2, 1) == "abcd00ff"
+    let disc = drawn("canvas 3 3 ffffff\nradial 1.5 1.5 1 0:000000,1:ffffff\ncircle 1.5 1.5 3")?
+    assert hex(disc, 1, 1) == "000000ff" && hex(disc, 0, 1) == "ffffffff"
+}
+
+test "a layer applies its opacity once and gives the paint back" {
+    let img = drawn("canvas 3 1 00000000\nfill ff0000\nopacity 0.25\nbegin normal 0.5\nfill 0000ff\nrect 0 0 2 1\nrect 1 0 1 1\nend\nrect 2 0 1 1")?
+    assert hex(img, 0, 0) == "0000ff80" && hex(img, 1, 0) == "0000ff80" && hex(img, 2, 0) == "ff000040"
+    assert hex(drawn("canvas 1 1 ffff00\nbegin multiply 1\nbegin normal 1\nfill 00ffff\ncircle 0 0 2\nend\nend")?, 0, 0) == "00ff00ff"
+}
+
+test "snapshots outlive later edits" {
+    let img = drawn("canvas 3 1 00000000\nfill 22aa88\nrect 0 0 1 1\nsnapshot unit\nclear 00000000\nstamp unit 2 0\nsnapshot other\nforget unit\nstamp other -1 0")?
+    assert hex(img, 0, 0) == "00000000" && hex(img, 1, 0) == "22aa88ff" && hex(img, 2, 0) == "22aa88ff"
+    assert refusal("canvas 1 1 000000\nsnapshot a\nsnapshot a") == "line 3: duplicate image: a"
+    assert refusal("canvas 1 1 000000\nsnapshot a\nforget a\nstamp a 0 0") == "line 4: unknown image: a"
+}
+
+test "a matte cuts the canvas" {
+    let img = drawn("canvas 2 1 00000000\nrect 0 0 0.5 1\nsnapshot stencil\nclear eeccee\nmatte stencil alpha")?
+    assert hex(img, 0, 0) == "eeccee80" && img.at(1, 0).a == 0
+}
+
+test "grow, tint and stamp draw a border" {
+    let img = drawn("canvas 5 5 00000000\nfill 22cc99\nrect 2 2 1 1\nsnapshot icon\ngrow 1\ntint ff000080\nstamp icon 0 0")?
+    assert hex(img, 2, 2) == "22cc99ff" && hex(img, 1, 1) == "ff000080" && img.at(0, 2).a == 0
+}
+
+test "lent images are placed, warped, and can be forgotten" {
+    let tile = optic.Image.filled(optic.Size { width: 2, height: 1 }, optic.Color.parse("ec3193")?)?
+    let images: Map<str, optic.Image> = Map.new()
+    images.insert("tile", tile)
+    let img = Scene.parse("canvas 4 4 00000000\nplace tile contain nearest\nwarp tile 1,0,0,1,1,0 nearest")?.render(0, images)?
+    assert hex(img, 0, 0) == "00000000" && hex(img, 1, 0) == "ec3193ff" && hex(img, 3, 2) == "ec3193ff" && hex(img, 3, 3) == "00000000"
+    let reused = Scene.parse("canvas 1 1 0000ff\nforget tile\nsnapshot tile\nclear 00000000\nstamp tile 0 0")?
+    assert hex(reused.render(0, images)?, 0, 0) == "0000ffff"
+    let missing = Scene.parse("canvas 1 1 0000ff\nforget tile\nstamp tile 0 0")?
+    assert (try missing.render(0, images)) is .Err(e) && e.message() == "line 3: unknown image: tile"
+}
+
+test "layers and snapshots share one budget" {
+    let source = "canvas 4096 4096 000000"
+    for i in 0..3u64 { source.push("\nsnapshot s$i") }
+    assert refusal(source) == "line 3: the scene keeps more than 33554432 pixels in layers and images"
+}

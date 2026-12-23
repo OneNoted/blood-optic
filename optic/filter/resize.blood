@@ -1,0 +1,119 @@
+namespace optic
+
+@derive(Copy, Eq, Show, cli.Value)
+pub enum Filter { Nearest, Bilinear, Area, Mitchell, Lanczos3 }
+
+@derive(Copy, Eq, Show, cli.Value)
+pub enum Fit { Stretch, Contain, Cover }
+
+@derive(Copy)
+priv struct Window {
+    scaled: u64
+    start: u64
+    count: u64
+    pad: u64
+}
+
+priv fn window(wanted: u64, scaled: u64) -> Window {
+    if scaled > wanted {
+        Window { scaled, start: (scaled - wanted) / 2, count: wanted, pad: 0 }
+    } else {
+        Window { scaled, start: 0, count: scaled, pad: (wanted - scaled) / 2 }
+    }
+}
+
+priv fn scaled_size(source: Size, wanted: Size, fit: Fit) -> Size {
+    let by_width = Size { width: wanted.width, height: proportion(source.height, wanted.width, source.width) }
+    let by_height = Size { width: proportion(source.width, wanted.height, source.height), height: wanted.height }
+    let wide = wanted.width * source.height <= wanted.height * source.width
+    match fit {
+        .Stretch => wanted,
+        .Contain => if wide { by_width } else { by_height },
+        .Cover => if wide { by_height } else { by_width },
+    }
+}
+
+priv fn proportion(length: u64, target: u64, base: u64) -> u64 {
+    std.num.max((length * target + base / 2) / base, 1)
+}
+
+pub fn Image.resize(img: Image, size: Size, fit: Fit, filter: Filter, space: Space) -> Image fails { Error } {
+    if !size.is_valid() { fail .BadSize(size) }
+    let scaled = scaled_size(img.size, size, fit)
+    let xs = window(size.width, scaled.width)
+    let ys = window(size.height, scaled.height)
+    let across = filter.taps(img.size.width, xs)
+    let down = filter.taps(img.size.height, ys)
+    let resized = if filter is .Nearest { pick(img, across, down) }
+        else { convolve(img, across, down, space) { sum => sum.color(space) } }
+    if resized.size == size { return resized }
+    let framed = Image.filled(size, CLEAR)?
+    framed.paste(resized, xs.pad, ys.pad)
+    framed
+}
+
+priv fn pick(img: Image, across: Vec<Vec<Tap>>, down: Vec<Vec<Tap>>) -> Image {
+    let pixels: Vec<Color> = Vec.with_capacity(across.len() * down.len())
+    for row in down {
+        for column in across { pixels.push(img.at(column[0].index, row[0].index)) }
+    }
+    Image { size: Size { width: across.len(), height: down.len() }, pixels }
+}
+
+priv fn Filter.taps(filter: Filter, source: u64, window: Window) -> Vec<Vec<Tap>> {
+    let scale = source.to_f64() / window.scaled.to_f64()
+    [filter.gather(source, scale, i) for i in window.start..window.start + window.count]
+}
+
+priv fn Filter.gather(filter: Filter, source: u64, scale: f64, i: u64) -> Vec<Tap> {
+    let center = (i.to_f64() + 0.5) * scale
+    if filter is .Nearest { return [Tap { index: nearest_index(center.floor(), source), weight: 1.0 }] }
+    let stretch = if filter is .Bilinear { 1.0 } else { std.f64.max(1.0, scale) }
+    let reach = filter.support() * (if filter is .Area { scale } else { stretch })
+    let taps: Vec<Tap> = []
+    let total = 0.0
+    let at = (center - reach - 0.5).floor()
+    while at <= center + reach {
+        let weight = if filter is .Area {
+            std.f64.min(at + 1.0, center + reach) - std.f64.max(at, center - reach)
+        } else {
+            filter.weight((at + 0.5 - center).abs() / stretch)
+        }
+        if (if filter is .Area { weight > 1e-12 } else { weight.abs() > 1e-12 }) {
+            taps.push(Tap { index: nearest_index(at, source), weight })
+            total += weight
+        }
+        at += 1.0
+    }
+    for tap in mut taps { tap.weight = tap.weight / total }
+    taps
+}
+
+priv fn nearest_index(at: f64, length: u64) -> u64 { std.num.min(at.to_u64(), length - 1) }
+
+priv fn Filter.support(filter: Filter) -> f64 {
+    match filter {
+        .Nearest | .Area => 0.5,
+        .Bilinear => 1.0,
+        .Mitchell => 2.0,
+        .Lanczos3 => 3.0,
+    }
+}
+
+priv fn Filter.weight(filter: Filter, d: f64) -> f64 {
+    if d >= filter.support() { return 0.0 }
+    match filter {
+        .Nearest | .Area => 1.0,
+        .Bilinear => 1.0 - d,
+        .Mitchell => {
+            if d < 1.0 { ((21.0 * d - 36.0) * d * d + 16.0) / 18.0 }
+            else { (((-7.0 * d + 36.0) * d - 60.0) * d + 32.0) / 18.0 }
+        },
+        .Lanczos3 => sinc(d) * sinc(d / 3.0),
+    }
+}
+
+priv fn sinc(x: f64) -> f64 {
+    let radians = x * std.f64.PI
+    if radians.abs() < 1e-8 { 1.0 } else { radians.sin() / radians }
+}

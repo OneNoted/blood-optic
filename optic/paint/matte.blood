@@ -1,0 +1,80 @@
+namespace optic
+
+@derive(Copy, Eq, Show, cli.Value)
+pub enum Matte { Alpha, Luma, InverseAlpha, InverseLuma }
+
+pub fn Image.mask(mut img: Image, mask: Image, matte: Matte) fails { Error } {
+    if img.size != mask.size { fail .MaskMismatch { image: img.size, mask: mask.size } }
+    img.repaint { x, y, c =>
+        let m = mask.at(x, y)
+        let weight = match matte {
+            .Alpha => unit(m.a),
+            .Luma => unit(m.a) * m.luminance(),
+            .InverseAlpha => 1.0 - unit(m.a),
+            .InverseLuma => 1.0 - unit(m.a) * m.luminance(),
+        }
+        Color { a: byte(unit(c.a) * weight), ..c }
+    }
+}
+
+@derive(Copy, Eq, Show, cli.Value)
+pub enum Channel { Red, Green, Blue, Alpha, Luma }
+
+pub fn Image.extract(mut img: Image, channel: Channel) {
+    img.repaint { _, _, c =>
+        let v = match channel {
+            .Red => c.r,
+            .Green => c.g,
+            .Blue => c.b,
+            .Alpha => c.a,
+            .Luma => Space.Linear.encode(c.luminance()),
+        }
+        Color { r: v, g: v, b: v }
+    }
+}
+
+pub fn Image.tint(mut img: Image, ink: Color) {
+    img.repaint { _, _, c => Color { a: byte(unit(ink.a) * unit(c.a)), ..ink } }
+}
+
+@derive(Copy, Eq, Show)
+pub enum Spread { Grow, Shrink }
+
+pub fn Image.spread(mut img: Image, spread: Spread, radius: u64) {
+    let reach = std.num.min(radius, MAX_SIDE)
+    for y in 0..img.size.height {
+        let line = extremes([img.at(x, y).a for x in 0..img.size.width], reach, spread)
+        for x in 0..img.size.width { img.pixels[y * img.size.width + x].a = line[x] }
+    }
+    for x in 0..img.size.width {
+        let line = extremes([img.at(x, y).a for y in 0..img.size.height], reach, spread)
+        for y in 0..img.size.height { img.pixels[y * img.size.width + x].a = line[y] }
+    }
+}
+
+priv fn extremes(line: Vec<u8>, radius: u64, spread: Spread) -> Vec<u8> {
+    let out: Vec<u8> = Vec.with_capacity(line.len())
+    let candidates: Vec<u64> = []
+    let best: u64 = 0
+    for next in 0..line.len() + radius {
+        if next < line.len() {
+            while candidates.len() > best && !spread.prefers(line[candidates[candidates.len() - 1]], line[next]) {
+                candidates.truncate(candidates.len() - 1)
+            }
+            candidates.push(next)
+        }
+        if next < radius { continue }
+        let at = next - radius
+        if candidates[best] + radius < at { best += 1 }
+        let meets_outside = at < radius || next >= line.len()
+        out.push(if meets_outside && spread is .Shrink { 0 } else { line[candidates[best]] })
+    }
+    out
+}
+
+priv fn Spread.prefers(spread: Spread, a: u8, b: u8) -> bool {
+    match spread {
+        .Grow => a > b,
+        .Shrink => a < b,
+    }
+}

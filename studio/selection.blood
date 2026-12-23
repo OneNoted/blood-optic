@@ -1,0 +1,84 @@
+namespace optic.studio
+
+@derive(Copy)
+pub struct Range {
+    pub low: f64
+    pub high: f64
+    pub feather: f64
+}
+
+priv fn Range.weight(range: Range, x: f64) -> f64 {
+    let outside = std.f64.max(range.low - x, x - range.high)
+    if outside <= 0.0 { return 1.0 }
+    if outside >= range.feather { return 0.0 }
+    optic.ease(1.0 - outside / range.feather)
+}
+
+pub fn select_tones(source: [optic.Color], mut mask: [u8], range: Range)
+    requires source.len() == mask.len()
+{
+    for i in 0..mask.len() {
+        let c = source[i]
+        mask[i] = if c.a == 0 { 0 } else { optic.byte(range.weight(optic.unit(brightness(c)))) }
+    }
+}
+
+pub fn select_color(source: [optic.Color], mut mask: [u8], picked: optic.Color, tolerance: f64, feather: f64)
+    requires source.len() == mask.len()
+{
+    let range = Range { low: 0.0, high: tolerance, feather }
+    for i in 0..mask.len() {
+        let c = source[i]
+        mask[i] = if c.a == 0 { 0 } else { optic.byte(range.weight(c.difference(picked))) }
+    }
+}
+
+priv const MASK_INK: optic.Color = optic.Color { r: 255, g: 73, b: 88 }
+
+pub fn show_mask(mask: [u8], mut out: [optic.Color], strength: optic.Fraction)
+    requires out.len() == mask.len()
+{
+    for i in 0..mask.len() {
+        out[i] = out[i].mix(MASK_INK, strength * optic.unit(mask[i]), optic.unit(out[i].a), .Srgb)
+    }
+}
+
+@derive(Copy)
+pub struct Stroke {
+    pub from: optic.Point
+    pub to: optic.Point
+    pub radius: f64
+    pub hardness: optic.Fraction
+    pub opacity: optic.Fraction
+    pub erase: bool
+}
+
+priv fn Stroke.strength(s: Stroke, p: optic.Point) -> f64 {
+    let outer = s.radius + 0.5
+    let inner = std.f64.max(0.0, s.radius * s.hardness - 0.5)
+    let distance = p.distance_to_line(s.from, s.to)
+    if distance >= outer { return 0.0 }
+    if distance <= inner { return s.opacity }
+    s.opacity * optic.ease((outer - distance) / (outer - inner))
+}
+
+pub fn Stroke.paint(s: Stroke, mut mask: [u8], size: optic.Size)
+    requires mask.len() == size.area()
+{
+    let margin = s.radius + 0.5
+    let xs = reached(s.from.x, s.to.x, margin, size.width)
+    let ys = reached(s.from.y, s.to.y, margin, size.height)
+    for y in ys.0..ys.1 {
+        for x in xs.0..xs.1 {
+            let at = y * size.width + x
+            let level = optic.byte(s.strength(optic.Point { x: x.to_f64() + 0.5, y: y.to_f64() + 0.5 }))
+            mask[at] = if s.erase { std.num.min(mask[at], 255 - level) } else { std.num.max(mask[at], level) }
+        }
+    }
+}
+
+priv fn reached(a: f64, b: f64, margin: f64, limit: u64) -> (u64, u64) {
+    let start = std.f64.min(a, b) - margin
+    let end = (std.f64.max(a, b) + margin).ceil()
+    (std.num.min(start.to_u64(), limit), std.num.min(end.to_u64(), limit))
+}

@@ -1,0 +1,107 @@
+namespace optic.studio
+
+priv const CLEAN: optic.Fraction = 0.0
+
+@derive(Copy)
+pub struct Look {
+    pub grade: optic.Grade
+    pub vignette: f64 = 0.0
+    pub grain: optic.Fraction = CLEAN
+    pub seed: u32 = 0
+}
+
+pub fn develop(source: [optic.Color], mask: [u8], mut out: [optic.Color], size: optic.Size, look: Look, split: optic.Fraction)
+    requires source.len() == size.area() && mask.len() == size.area() && out.len() == size.area()
+{
+    let untouched = (split * size.width.to_f64()).to_u64()
+    for y in 0..size.height {
+        for x in 0..size.width {
+            let at = y * size.width + x
+            out[at] = if x < untouched { source[at] } else { look.apply(source[at], x, y, size, mask[at]) }
+        }
+    }
+}
+
+priv fn Look.apply(look: Look, c: optic.Color, x: u64, y: u64, size: optic.Size, amount: u8) -> optic.Color {
+    if amount == 0 || c.a == 0 { return c }
+    let u = (2.0 * x.to_f64() + 1.0) / size.width.to_f64() - 1.0
+    let v = (2.0 * y.to_f64() + 1.0) / size.height.to_f64() - 1.0
+    let grade = if look.vignette == 0.0 { look.grade }
+        else { look.grade.exposed(-look.vignette * optic.ease((u * u + v * v) * 0.5)) }
+    let changed = grade.apply(c).grained(x, y, look.seed, look.grain)
+    if amount == 255 { return changed }
+    c.mix(changed, optic.unit(amount), optic.unit(c.a), .Linear)
+}
+
+pub fn sharpen(source: [optic.Color], mask: [u8], mut out: [optic.Color], size: optic.Size, amount: f64, threshold: optic.Fraction, split: optic.Fraction)
+    requires source.len() == size.area() && mask.len() == size.area() && out.len() == size.area()
+{
+    let untouched = (split * size.width.to_f64()).to_u64()
+    for y in 0..size.height {
+        for x in 0..size.width {
+            let at = y * size.width + x
+            let c = source[at]
+            out[at] = if x < untouched || c.a == 0 || mask[at] == 0 { c } else {
+                let mean = surroundings(source, size, x, y)
+                let strength = amount * optic.unit(mask[at])
+                optic.Color {
+                    r: contrasted(c.r, mean.r / mean.a, strength, threshold)
+                    g: contrasted(c.g, mean.g / mean.a, strength, threshold)
+                    b: contrasted(c.b, mean.b / mean.a, strength, threshold)
+                    a: c.a
+                }
+            }
+        }
+    }
+}
+
+priv fn surroundings(source: [optic.Color], size: optic.Size, x: u64, y: u64) -> optic.Light {
+    let at = y * size.width + x
+    let sum = optic.Light {}
+    sum.add(source[at].light(.Linear), 4.0)
+    sum.add(source[if x > 0 { at - 1 } else { at }].light(.Linear), 1.0)
+    sum.add(source[if x + 1 < size.width { at + 1 } else { at }].light(.Linear), 1.0)
+    sum.add(source[if y > 0 { at - size.width } else { at }].light(.Linear), 1.0)
+    sum.add(source[if y + 1 < size.height { at + size.width } else { at }].light(.Linear), 1.0)
+    sum
+}
+
+priv fn contrasted(c: u8, mean: f64, amount: f64, threshold: f64) -> u8 {
+    let light = optic.Space.Linear.decode(c)
+    let detail = light - mean
+    if amount > 0.0 && detail.abs() < threshold { return c }
+    optic.Space.Linear.encode(light + amount * detail)
+}
+
+pub const BINS: u64 = 1024
+
+priv fn brightness(c: optic.Color) -> u8 { optic.Space.Linear.encode(c.luminance()) }
+
+pub fn histogram(source: [optic.Color], mut bins: [u32])
+    requires bins.len() == BINS && source.len() <= optic.MAX_PIXELS
+{
+    for bin in mut bins { bin = 0 }
+    for c in source {
+        let weight = c.a.to_u32()
+        bins[c.r.to_u64()] += weight
+        bins[256 + c.g.to_u64()] += weight
+        bins[512 + c.b.to_u64()] += weight
+        bins[768 + brightness(c).to_u64()] += weight
+    }
+}
+
+pub fn suggested_exposure(bins: [u32]) -> f64
+    requires bins.len() == BINS
+{
+    let total: u64 = 0
+    for weight in bins[768..] { total += weight.to_u64() }
+    let seen: u64 = 0
+    for i in 0..256 {
+        seen += bins[768 + i].to_u64()
+        if seen > 0 && 2 * seen >= total {
+            let median = optic.Space.Linear.decode(i.to_u8())
+            return if median == 0.0 { 0.0 } else { std.f64.clamp((0.18 / median).log2(), -3.0, 3.0) }
+        }
+    }
+    0.0
+}

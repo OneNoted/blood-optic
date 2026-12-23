@@ -1,0 +1,90 @@
+namespace optic.app
+
+priv fn optic_run(line: str) -> str needs { std.sys.Fs, std.sys.Stdio } {
+    try {
+        run(cli.parse<Command>(line.split_whitespace())?)?
+        "done"
+    } catch {
+        cli.Usage { message, .. } => message.clone(),
+        failure => failure.message(),
+    }
+}
+
+test "a scene is drawn with lent images and saved in the format of its name" {
+    provide { std.sys.MemFs, std.sys.Stdio.Null } {
+        std.sys.write_text("card.optic", "canvas 4 4 00000000\nplace photo cover nearest\n")?
+        assert optic_run("solid 2x1 ec3193 photo.png") == "done"
+        for name in ["card.png", "card.webp", "card.qoi", "card.bmp", "card.gif"] {
+            assert optic_run("render card.optic $name --image photo=photo.png") == "done"
+            assert optic.Image.decode(std.sys.Fs.read(name)?)?.at(3, 3) == optic.Color.parse("ec3193")?
+        }
+    }
+}
+
+test "one timeline becomes a frame, an animation and a sheet" {
+    provide { std.sys.MemFs, std.sys.Stdio.Null } {
+        std.sys.write_text("move.optic", "timeline 12 4 0\nindex x linear 0:0,3:3\ncanvas 4 1 00000000\nrect @x 0 1 1\n")?
+        assert optic_run("render move.optic still.png --frame 2") == "done"
+        assert optic.Image.decode(std.sys.Fs.read("still.png")?)?.at(2, 0).a == 255
+        assert optic_run("animate move.optic move.png") == "done"
+        assert optic_run("sheet move.optic sheet.png --columns 2") == "done"
+        assert optic.Image.decode(std.sys.Fs.read("sheet.png")?)?.size() == optic.Size { width: 8, height: 2 }
+        assert optic_run("animate move.optic move.webp") == "an animation needs an output that ends in .png"
+        assert optic_run("render move.optic late.png --frame 4") == "move.optic: the last frame is 3"
+    }
+}
+
+test "images are resized, turned, layered, masked and split" {
+    provide { std.sys.MemFs, std.sys.Stdio.Null } {
+        for line in [
+            "gradient 30x20 0:132236,1:ef8775 sky.png --angle 60",
+            "gradient 16x16 0:ffefa5,1:ff7a2200 sun.png --center 8,8 --radius 8",
+            "over sky.png sun.png study.png --x -4 --y 2 --opacity 0.9 --mode screen",
+            "extract sun.png alpha disc.png",
+            "mask sun.png disc.png halo.png --by inverse-luma",
+            "resize study.png 12x12 icon.png --fit cover --filter area",
+            "rotate icon.png -90 turned.png",
+            "warp icon.png 24x12 1,0,-0.5,1,6,0 lean.png",
+            "convert icon.png flat.png --layout indexed",
+        ] { assert optic_run(line) == "done" }
+        assert optic.Image.decode(std.sys.Fs.read("lean.png")?)?.size() == optic.Size { width: 24, height: 12 }
+        assert std.sys.Fs.read("flat.png")? != std.sys.Fs.read("icon.png")?
+        assert optic.Image.decode(std.sys.Fs.read("flat.png")?)? == optic.Image.decode(std.sys.Fs.read("icon.png")?)?
+    }
+}
+
+test "mistakes are explained in one line" {
+    provide { std.sys.MemFs, std.sys.Stdio.Null } {
+        std.sys.write_text("bad.optic", "canvas 4 4 000000\ncircle 1 1\n")?
+        std.sys.write_text("notes.png", "not an image")?
+        assert optic_run("render bad.optic out.png") == "bad.optic: line 2: usage: circle X Y RADIUS"
+        assert optic_run("info notes.png") == "notes.png: a kind of image that Optic does not read"
+        assert optic_run("info missing.png").starts_with("missing.png: ")
+        assert optic_run("solid 0x4 ffffff out.png").starts_with("invalid image size 0x4")
+        assert optic_run("solid 4x4 ffffff out.txt").contains("a file ending in .png")
+        assert optic_run("render bad.optic out.png -i a=notes.png -i a=notes.png").contains("notes.png")
+    }
+}
+
+test "info describes what can be seen" {
+    provide { std.sys.MemFs, std.sys.Stdio.Null } {
+        let img = optic.Image.filled(optic.Size { width: 3, height: 3 }, optic.Color.parse("ff000000")?)?
+        std.sys.Fs.write("empty.png", img.encode(.Png)?)?
+        img.set(1, 1, optic.Color.parse("ff000080")?)
+        img.set(2, 2, optic.Color.parse("ff0000")?)
+        std.sys.Fs.write("dots.png", img.encode(.Png)?)?
+        assert describe("empty.png")?.contains("visible      nothing\n")
+        let text = describe("dots.png")?
+        assert text.contains("transparent  7 pixels\n") && text.contains("partial      1 pixels\n") && text.contains("visible      2x2 at 1,1\n")
+    }
+}
+
+test "the examples still draw the published pictures" {
+    provide { std.sys.Host } {
+        for (scene, picture) in [("examples/point.optic", "docs/point.png"), ("examples/relay.optic", "docs/relay.png")] {
+            let img = drawn(scene, try load_scene(scene)?.render(0, Map.new()))?
+            assert img == load(picture)?
+        }
+        assert load_scene("examples/orbit.optic")?.frames() == 48
+    }
+}

@@ -1,0 +1,111 @@
+namespace optic
+
+@derive(Copy)
+pub struct Noise {
+    priv seed: u32
+    priv columns: u64
+    priv rows: u64
+    priv octaves: u64
+    priv style: NoiseStyle
+}
+
+@derive(Copy, Eq, Show)
+pub enum NoiseStyle { Smooth, Folded }
+
+pub fn Noise.new(seed: u32, columns: u64, rows: u64, octaves: u64, style: NoiseStyle) -> Noise fails { Error } {
+    let _ = within("noise columns", columns.to_f64(), 1.0, 4096.0)?
+    let _ = within("noise rows", rows.to_f64(), 1.0, 4096.0)?
+    let _ = within("noise octaves", octaves.to_f64(), 1.0, 10.0)?
+    Noise { seed, columns, rows, octaves, style }
+}
+
+@overflow(wrap)
+priv fn lattice(x: u64, y: u64, seed: u32) -> f64 {
+    let v = seed * 1664525 + x.to_u32() * 2246822519 + y.to_u32() * 3266489917
+    v = (v ^ (v >> 13)) * 2654435761
+    v = (v ^ (v >> 16)) * 2246822519
+    (v ^ (v >> 15)).to_f64() / std.u32.MAX.to_f64()
+}
+
+@overflow(wrap)
+priv fn Noise.octave(noise: Noise, u: f64, v: f64, octave: u64) -> f64 {
+    let columns = noise.columns << octave
+    let rows = noise.rows << octave
+    let seed = noise.seed + octave.to_u32() * 1193
+    let x = u * columns.to_f64()
+    let y = v * rows.to_f64()
+    let left = x.to_u64() % columns
+    let top = y.to_u64() % rows
+    let right = (left + 1) % columns
+    let bottom = (top + 1) % rows
+    let dx = ease(x.fract())
+    let dy = ease(y.fract())
+    let above = std.f64.lerp(lattice(left, top, seed), lattice(right, top, seed), dx)
+    let below = std.f64.lerp(lattice(left, bottom, seed), lattice(right, bottom, seed), dx)
+    std.f64.lerp(above, below, dy)
+}
+
+pub fn Noise.at(noise: Noise, u: f64, v: f64) -> f64 {
+    let sum = 0.0
+    let total = 0.0
+    let weight = 1.0
+    for i in 0..noise.octaves {
+        let n = noise.octave(u, v, i)
+        sum += weight * (if noise.style is .Folded { (n * 2.0 - 1.0).abs() } else { n })
+        total += weight
+        weight *= 0.5
+    }
+    sum / total
+}
+
+pub fn Image.texture(mut img: Image, noise: Noise, stops: Stops, blend: Blend) {
+    let size = img.size
+    img.repaint { x, y, c =>
+        let u = (x.to_f64() + 0.5) / size.width.to_f64()
+        let v = (y.to_f64() + 0.5) / size.height.to_f64()
+        blend.over(c, stops.at(noise.at(u, v), blend.space), 1.0)
+    }
+}
+
+pub fn Color.grained(c: Color, x: u64, y: u64, seed: u32, strength: f64) -> Color {
+    let shift = (lattice(x, y, seed) * 2.0 - 1.0) * strength
+    Color { r: byte(unit(c.r) + shift), g: byte(unit(c.g) + shift), b: byte(unit(c.b) + shift), a: c.a }
+}
+
+pub fn Image.grain(mut img: Image, seed: u32, strength: Fraction) {
+    img.repaint { x, y, c => c.grained(x, y, seed, strength) }
+}
+
+@derive(Copy)
+pub struct Halftone {
+    priv step: Point
+    priv ink: Color
+    priv paper: Color
+}
+
+pub fn Halftone.new(pitch: f64, degrees: f64, ink: Color, paper: Color) -> Halftone fails { Error } {
+    let _ = within("screen pitch", pitch, 1.0, MAX_SIDE.to_f64())?
+    let along = direction(degrees)
+    Halftone { step: Point { x: along.x / pitch, y: along.y / pitch }, ink, paper }
+}
+
+priv fn Halftone.threshold(screen: Halftone, p: Point) -> f64 {
+    let u = p.dot(screen.step)
+    let v = p.y * screen.step.x - p.x * screen.step.y
+    let d = (u - u.floor() - 0.5).abs() + (v - v.floor() - 0.5).abs()
+    if d <= 0.5 { 2.0 * d * d } else { 1.0 - 2.0 * (1.0 - d) * (1.0 - d) }
+}
+
+priv fn Halftone.inked(screen: Halftone, x: u64, y: u64, density: f64) -> f64 {
+    if density <= 0.0 { return 0.0 }
+    if density >= 1.0 { return 1.0 }
+    supersample(x, y) { p => screen.threshold(p) < density }
+}
+
+pub fn Image.halftone(mut img: Image, screen: Halftone, space: Space) {
+    img.repaint { x, y, c =>
+        let light = if space is .Linear { c.luminance() } else { unit(Space.Linear.encode(c.luminance())) }
+        let print = screen.paper.fade(screen.ink, screen.inked(x, y, 1.0 - light), space)
+        Color { a: byte(unit(print.a) * unit(c.a)), ..print }
+    }
+}

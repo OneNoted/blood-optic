@@ -1,0 +1,212 @@
+namespace optic.app
+
+@derive(cli.Command)
+@cli.Command(
+    name: "optic",
+    about: "Draw, composite and convert images",
+    after_help: "Images are read as PNG, JPEG, WebP, GIF, BMP, QOI or PPM, and written in the format their extension names.\nRun 'optic syntax' for the scene language.",
+)
+pub enum Command {
+    @cli.Command(help: "Draw a scene, or one frame of its timeline")
+    Render {
+        @cli.Command(positional: true, help: "Scene file, or - for standard input")
+        scene: str
+        @cli.Command(positional: true, help: "Image to write")
+        output: Output
+        images: Images
+        @cli.Command(value_name: "N", default: "0", help: "Frame of the timeline to draw")
+        frame: u64
+    }
+    @cli.Command(help: "Draw every frame of a timeline into an animated PNG")
+    Animate {
+        @cli.Command(positional: true, help: "Scene file, or - for standard input")
+        scene: str
+        @cli.Command(positional: true, help: "PNG to write")
+        output: Output
+        images: Images
+    }
+    @cli.Command(help: "Draw every frame of a timeline into a sprite sheet")
+    Sheet {
+        @cli.Command(positional: true, help: "Scene file, or - for standard input")
+        scene: str
+        @cli.Command(positional: true, help: "Image to write")
+        output: Output
+        images: Images
+        @cli.Command(value_name: "N", default: "8", help: "Frames per row")
+        columns: u64
+    }
+    @cli.Command(help: "List every command of the scene language")
+    Syntax
+    @cli.Command(help: "Describe an image and what of it is visible")
+    Info {
+        @cli.Command(positional: true)
+        input: str
+    }
+    @cli.Command(help: "Convert an image to another format or PNG layout")
+    Convert {
+        @cli.Command(positional: true)
+        input: str
+        @cli.Command(positional: true)
+        output: Output
+        @cli.Command(default: "truecolor", help: "How a PNG stores its pixels")
+        layout: Layout
+    }
+    @cli.Command(help: "Scale an image")
+    Resize {
+        @cli.Command(positional: true)
+        input: str
+        @cli.Command(positional: true, help: "WIDTHxHEIGHT in pixels")
+        size: optic.Size
+        @cli.Command(positional: true)
+        output: Output
+        @cli.Command(default: "contain", help: "Show all of the image, fill the frame, or distort")
+        fit: optic.Fit
+        @cli.Command(default: "lanczos3")
+        filter: optic.Filter
+        @cli.Command(default: "linear", help: "Where pixels are mixed")
+        space: optic.Space
+    }
+    @cli.Command(help: "Turn an image clockwise and grow the canvas to fit")
+    Rotate {
+        @cli.Command(positional: true)
+        input: str
+        @cli.Command(positional: true, allow_non_letter_hyphens: true)
+        degrees: f64
+        @cli.Command(positional: true)
+        output: Output
+        @cli.Command(default: "bilinear")
+        sampling: optic.Sampling
+        @cli.Command(default: "linear", help: "Where pixels are mixed")
+        space: optic.Space
+    }
+    @cli.Command(help: "Map an image through an affine matrix")
+    Warp {
+        @cli.Command(positional: true)
+        input: str
+        @cli.Command(positional: true, help: "WIDTHxHEIGHT of the result")
+        size: optic.Size
+        @cli.Command(positional: true, allow_non_letter_hyphens: true, help: "A,B,C,D,TX,TY: x' = Ax + Cy + TX, y' = Bx + Dy + TY")
+        matrix: optic.Matrix
+        @cli.Command(positional: true)
+        output: Output
+        @cli.Command(default: "bilinear")
+        sampling: optic.Sampling
+        @cli.Command(default: "linear", help: "Where pixels are mixed")
+        space: optic.Space
+    }
+    @cli.Command(help: "Lay one image over another")
+    Over {
+        @cli.Command(positional: true)
+        base: str
+        @cli.Command(positional: true)
+        top: str
+        @cli.Command(positional: true)
+        output: Output
+        @cli.Command(value_name: "PIXELS", default: "0", help: "Left edge of the top image")
+        x: i32
+        @cli.Command(value_name: "PIXELS", default: "0", help: "Upper edge of the top image")
+        y: i32
+        @cli.Command(default: "1", help: "0 to 1")
+        opacity: optic.Fraction
+        @cli.Command(default: "normal")
+        mode: optic.Mode
+        @cli.Command(default: "linear", help: "Where colors are mixed")
+        space: optic.Space
+    }
+    @cli.Command(help: "Cut an image with the alpha or brightness of another")
+    Mask {
+        @cli.Command(positional: true)
+        input: str
+        @cli.Command(positional: true)
+        mask: str
+        @cli.Command(positional: true)
+        output: Output
+        @cli.Command(default: "alpha", help: "What of the mask counts")
+        by: optic.Matte
+    }
+    @cli.Command(help: "Show one channel as gray")
+    Extract {
+        @cli.Command(positional: true)
+        input: str
+        @cli.Command(positional: true)
+        channel: optic.Channel
+        @cli.Command(positional: true)
+        output: Output
+    }
+    @cli.Command(help: "Make an image of one color")
+    Solid {
+        @cli.Command(positional: true, help: "WIDTHxHEIGHT in pixels")
+        size: optic.Size
+        @cli.Command(positional: true, help: "RRGGBB or RRGGBBAA")
+        color: optic.Color
+        @cli.Command(positional: true)
+        output: Output
+    }
+    @cli.Command(help: "Make a linear or radial gradient")
+    Gradient {
+        @cli.Command(positional: true, help: "WIDTHxHEIGHT in pixels")
+        size: optic.Size
+        @cli.Command(positional: true, help: "Such as 0:102040,0.5:ff8040,1:ffffff")
+        stops: optic.Stops
+        @cli.Command(positional: true)
+        output: Output
+        @cli.Command(value_name: "DEGREES", default: "0", conflicts: "center", help: "Direction, clockwise from left to right")
+        angle: f64
+        @cli.Command(value_name: "X,Y", require: "radius", help: "Center of a radial gradient")
+        center: Option<optic.Point>
+        @cli.Command(value_name: "PIXELS", require: "center", help: "Radius of a radial gradient")
+        radius: Option<f64>
+        @cli.Command(default: "linear", help: "Where colors are mixed")
+        space: optic.Space
+    }
+}
+
+@derive(cli.Command)
+pub struct Images {
+    @cli.Command(short: "i", value_name: "NAME=PATH", help: "Lend the scene an image under a name")
+    image: Vec<Binding>
+}
+
+pub struct Binding {
+    pub name: str
+    pub path: str
+}
+
+impl cli.Value for Binding {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let text = texts.pop() ?? ""
+        let pair = text.split_once("=") ?? fail cli.ValueError { text: text.clone(), expected: "NAME=PATH" }
+        if pair.before == "" || pair.after == "" { fail cli.ValueError { text: text.clone(), expected: "NAME=PATH" } }
+        Binding { name: pair.before.clone(), path: pair.after.clone() }
+    }
+    fn choices() -> Vec<str> { [] }
+}
+
+@derive(Copy, Eq, Show, cli.Value)
+pub enum Layout { Truecolor, Indexed, Interlaced }
+
+pub struct Output {
+    pub path: str
+    pub format: image.Format
+}
+
+impl cli.Value for Output {
+    fn kind() -> cli.Kind { .One }
+    fn read(move texts: Vec<str>) -> Self fails { cli.ValueError } {
+        let path = texts.pop() ?? ""
+        let extension = std.text.ascii_lower_str((path.rsplit_once(".") ?? std.text.Pair { before: "", after: "" }).after)
+        let format: image.Format = match extension {
+            "png" => .Png,
+            "jpg" | "jpeg" => .Jpeg,
+            "webp" => .Webp,
+            "gif" => .Gif,
+            "bmp" => .Bmp,
+            "qoi" => .Qoi,
+            "ppm" => .Ppm,
+            _ => fail cli.ValueError { text: path, expected: "a file ending in .png, .jpg, .webp, .gif, .bmp, .qoi or .ppm" },
+        }
+        Output { path, format }
+    }
+    fn choices() -> Vec<str> { [] }
+}

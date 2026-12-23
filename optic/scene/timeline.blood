@@ -1,0 +1,109 @@
+namespace optic.scene
+
+@derive(Copy, Eq, Show)
+pub struct Timing {
+    pub fps: u8
+    pub frames: u64
+    pub plays: u32
+}
+
+pub const MAX_FPS: u8 = 120
+pub const MAX_FRAMES: u64 = 1000
+
+pub fn Timing.parse(move words: Vec<str>) -> Timing fails { Problem } {
+    let w = Words.new(move words)
+    let fps: u8 = w.next()?
+    if fps == 0 || fps > MAX_FPS { fail .BadWord { text: "$fps", expected: "1 to $MAX_FPS frames per second" } }
+    let frames: u64 = w.next()?
+    if frames == 0 || frames > MAX_FRAMES { fail .BadWord { text: "$frames", expected: "1 to $MAX_FRAMES frames" } }
+    let plays: u32 = w.next()?
+    w.finish()?
+    Timing { fps, frames, plays }
+}
+
+@derive(Copy, Eq, Show, cli.Value)
+pub enum Easing { Linear, Smooth, Hold }
+
+@derive(Copy)
+priv struct Key<T> {
+    at: u64
+    value: T
+}
+
+priv enum Motion {
+    Number { keys: Vec<Key<f64>> }
+    Index { keys: Vec<Key<f64>> }
+    Palette { keys: Vec<Key<optic.Color>>, space: optic.Space }
+}
+
+pub struct Track {
+    priv easing: Easing
+    priv motion: Motion
+}
+
+pub fn Track.parse(move words: Vec<str>, frames: u64) -> (str, Track) fails { Problem } {
+    let kind = words[0].clone()
+    let w = Words.new(move words)
+    let name: str = w.next()?
+    let easing: Easing = w.next()?
+    let motion: Motion = match kind {
+        "palette" => {
+            let space: optic.Space = w.next()?
+            .Palette { space, keys: keys(w.next()?, frames)? }
+        },
+        "index" => .Index(keys(w.next()?, frames)?),
+        _ => .Number(keys(w.next()?, frames)?),
+    }
+    w.finish()?
+    (name, Track { easing, motion })
+}
+
+priv fn keys<T: cli.Value>(text: str, frames: u64) -> Vec<Key<T>> fails { Problem } {
+    let out: Vec<Key<T>> = []
+    for field in text.split(",") {
+        let pair = field.split_once(":") ?? fail .BadWord { text: field.clone(), expected: "a key such as 12:VALUE" }
+        let at: u64 = read(pair.before)?
+        if at > frames || (out.len() > 0 && at <= out[out.len() - 1].at) {
+            fail .BadWord { text: field.clone(), expected: "keys in order, up to frame $frames" }
+        }
+        out.push(Key { at, value: read(pair.after)? })
+    }
+    out
+}
+
+@derive(Copy)
+priv struct Moment {
+    from: u64
+    to: u64
+    progress: f64
+}
+
+priv fn moment<T>(keys: Vec<Key<T>>, easing: Easing, frame: u64) -> Moment {
+    let i: u64 = 0
+    while i + 1 < keys.len() && frame >= keys[i + 1].at { i += 1 }
+    if frame <= keys[i].at || i + 1 == keys.len() { return Moment { from: i, to: i, progress: 0.0 } }
+    let t = (frame - keys[i].at).to_f64() / (keys[i + 1].at - keys[i].at).to_f64()
+    let progress = match easing {
+        .Linear => t,
+        .Smooth => optic.ease(t),
+        .Hold => 0.0,
+    }
+    Moment { from: i, to: i + 1, progress }
+}
+
+priv fn number_at(keys: Vec<Key<f64>>, easing: Easing, frame: u64) -> f64 {
+    let m = moment(keys, easing, frame)
+    let start = keys[m.from].value
+    start + (keys[m.to].value - start) * m.progress
+}
+
+pub fn Track.word(track: Track, frame: u64) -> str {
+    match track.motion {
+        .Number(keys) => "${number_at(keys, track.easing, frame)}",
+        .Index(keys) => "${(number_at(keys, track.easing, frame) + 0.5).floor().to_i64()}",
+        .Palette { keys, space } => {
+            let m = moment(keys, track.easing, frame)
+            keys[m.from].value.fade(keys[m.to].value, m.progress, space).hex()
+        },
+    }
+}
