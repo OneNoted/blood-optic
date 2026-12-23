@@ -1,0 +1,34 @@
+namespace optic
+
+priv fn drawing(rows: Vec<str>) -> Image fails { Error } {
+    let pixels = [Color { r: letter, g: 0, b: 0 } for letter in std.bytes.of_str(std.text.join(rows, ""))]
+    Image.from_pixels(Size { width: rows[0].len(), height: rows.len() }, pixels)?
+}
+
+priv fn photo(code: u8, little: bool) -> Vec<u8> {
+    let file: Vec<u8> = b"\xff\xd8\xff\xe0\x00\x04ab\xff\xe1\x00\x2eExif\x00\x00"
+    if little { file.push_bytes(b"II*\x00\x08\x00\x00\x00\x02\x00\x0f\x01\x02\x00\x01\x00\x00\x00zz\x00\x00\x12\x01\x03\x00\x01\x00\x00\x00") }
+    else { file.push_bytes(b"MM\x00*\x00\x00\x00\x08\x00\x02\x01\x0f\x00\x02\x00\x00\x00\x01zz\x00\x00\x01\x12\x00\x03\x00\x00\x00\x01") }
+    file.push_bytes(if little { [code, 0, 0, 0] } else { [0, code, 0, 0] })
+    file.push_bytes([0, 0, 0, 0])
+    file.push_bytes(b"\xff\xda")
+    file
+}
+
+test "a photo that was stored turned or mirrored is put upright" {
+    let upright_picture = drawing(["abc", "def"])?
+    let stored: Vec<(u8, Vec<str>)> = [
+        (1, ["abc", "def"]), (2, ["cba", "fed"]), (3, ["fed", "cba"]), (4, ["def", "abc"]),
+        (5, ["ad", "be", "cf"]), (6, ["cf", "be", "ad"]), (7, ["fc", "eb", "da"]), (8, ["da", "eb", "fc"]),
+        (0, ["abc", "def"]), (9, ["abc", "def"]),
+    ]
+    for (code, rows) in stored {
+        for little in [true, false] { assert upright(drawing(rows)?, orientation(photo(code, little))) == upright_picture }
+    }
+}
+
+test "a photo that ends early or says nothing stays as it is" {
+    let file = photo(6, true)
+    for end in 0..file.len() - 2 { assert orientation(file.view_of()[..end]) == UPRIGHT }
+    assert orientation(b"\xff\xd8\xff\xe1\x00\x00") == UPRIGHT && orientation(b"\x89PNG\r\n\x1a\n") == UPRIGHT
+}

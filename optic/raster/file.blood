@@ -8,7 +8,9 @@ pub fn Image.decode(bytes: [u8]) -> Image fails { Error } {
     }
     let p = source.pixels
     let pixels = [Color { r: p[4 * i], g: p[4 * i + 1], b: p[4 * i + 2], a: p[4 * i + 3] } for i in 0..p.len() / 4]
-    Image.from_pixels(Size { width: source.w.to_u64(), height: source.h.to_u64() }, pixels)?
+    let img = Image.from_pixels(Size { width: source.w.to_u64(), height: source.h.to_u64() }, pixels)?
+    let stored = orientation(bytes)
+    if stored == UPRIGHT { img } else { upright(img, stored) }
 }
 
 pub fn Image.encode(img: Image, format: image.Format) -> Vec<u8> fails { Error } {

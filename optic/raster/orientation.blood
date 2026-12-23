@@ -1,0 +1,71 @@
+namespace optic
+
+@derive(Copy, Eq, Show)
+priv struct Orientation {
+    sideways: bool = false
+    mirrored: bool = false
+    flipped: bool = false
+}
+
+priv const UPRIGHT: Orientation = Orientation {}
+
+priv const APP1: u16 = 0xffe1
+priv const START_OF_SCAN: u16 = 0xffda
+priv const ORIENTATION_TAG: u16 = 0x0112
+
+priv fn orientation(file: [u8]) -> Orientation {
+    match jpeg_orientation(file) ?? 1 {
+        2 => Orientation { mirrored: true },
+        3 => Orientation { mirrored: true, flipped: true },
+        4 => Orientation { flipped: true },
+        5 => Orientation { sideways: true },
+        6 => Orientation { sideways: true, flipped: true },
+        7 => Orientation { sideways: true, mirrored: true, flipped: true },
+        8 => Orientation { sideways: true, mirrored: true },
+        _ => UPRIGHT,
+    }
+}
+
+priv fn jpeg_orientation(file: [u8]) -> Option<u16> {
+    let r = std.bytes.Reader.new(file)
+    if r.u16_be()? != 0xffd8 { return .None }
+    let marker = r.u16_be()?
+    while marker != START_OF_SCAN {
+        let length = r.u16_be()?.to_u64()
+        if length < 2 { return .None }
+        let body = r.take(length - 2)?
+        if marker == APP1 && body.starts_with(b"Exif\x00\x00") { return exif_orientation(body[6..]) }
+        marker = r.u16_be()?
+    }
+    .None
+}
+
+priv fn exif_orientation(exif: [u8]) -> Option<u16> {
+    let r = std.bytes.Reader.new(exif)
+    let little = r.take(4)?[0] == 'I'
+    let directory = if little { r.u32_le()? } else { r.u32_be()? }
+    r.seek(directory.to_u64())?
+    for _ in 0..short(mut r, little)? {
+        let tag = short(mut r, little)?
+        r.skip(6)?
+        let value = short(mut r, little)?
+        r.skip(2)?
+        if tag == ORIENTATION_TAG { return .Some(value) }
+    }
+    .None
+}
+
+priv fn short(mut r: std.bytes.Reader, little: bool) -> Option<u16> { if little { r.u16_le() } else { r.u16_be() } }
+
+priv fn upright(img: Image, stored: Orientation) -> Image {
+    let (width, height) = (img.size.width, img.size.height)
+    let size = if stored.sideways { Size { width: height, height: width } } else { img.size }
+    let pixels: Vec<Color> = Vec.with_capacity(size.area())
+    for y in 0..size.height {
+        for x in 0..size.width {
+            let (u, v) = if stored.sideways { (y, x) } else { (x, y) }
+            pixels.push(img.at(if stored.mirrored { width - 1 - u } else { u }, if stored.flipped { height - 1 - v } else { v }))
+        }
+    }
+    Image { size, pixels }
+}

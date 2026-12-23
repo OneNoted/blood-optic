@@ -29,4 +29,4 @@ run = ["node tests/module.mjs", "node tests/page.mjs"]
 
 [tasks.oracle]
 depends = ["build"]
-run = "python3 tests/oracle/png.py"
+run = "python3 tests/oracle/files.py"

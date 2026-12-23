@@ -1,6 +1,10 @@
+import struct
 import subprocess
 import tempfile
 from pathlib import Path
+
+
+ORIENTATIONS = ("top-left", "top-right", "bottom-right", "bottom-left", "left-top", "right-top", "right-bottom", "left-bottom")
 
 
 def optic(*args):
@@ -36,3 +40,17 @@ with tempfile.TemporaryDirectory() as folder:
         optic("convert", source, target, "--layout", layout)
         assert magick(target) == magick(source) == ffmpeg(target), layout
         print(f"ImageMagick and ffmpeg read the same pixels from {layout} PNG")
+
+    photo, plain = root / "photo.jpg", root / "plain.png"
+    optic("render", "examples/point.optic", photo)
+    optic("convert", photo, plain)
+    data = photo.read_bytes()
+    for code in range(1, 9):
+        for order, mark in (("<", b"II*\0"), (">", b"MM\0*")):
+            entry = struct.pack(order + "IHHHIHHI", 8, 1, 0x112, 3, 1, code, 0, 0)
+            body = b"Exif\0\0" + mark + entry
+            photo.write_bytes(data[:2] + b"\xff\xe1" + struct.pack(">H", len(body) + 2) + body + data[2:])
+            optic("convert", photo, still)
+            turn = ["magick", plain, "-orient", ORIENTATIONS[code - 1], "-auto-orient", "-depth", "8", "rgba:-"]
+            assert magick(still) == subprocess.run(turn, check=True, capture_output=True).stdout, (code, order)
+    print("ImageMagick turns photos in all eight orientations the same way")
