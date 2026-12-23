@@ -96,7 +96,7 @@ priv fn number_at(keys: Vec<Key<f64>>, easing: Easing, frame: u64) -> f64 {
 
 pub fn Track.word(track: Track, frame: u64) -> str {
     match track.motion {
-        .Number(keys) => "${number_at(keys, track.easing, frame)}",
+        .Number(keys) => optic.plain(number_at(keys, track.easing, frame)),
         .Index(keys) => "${(number_at(keys, track.easing, frame) + 0.5).floor().to_i64()}",
         .Palette { keys, space } => {
             let m = moment(keys, track.easing, frame)

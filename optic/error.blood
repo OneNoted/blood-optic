@@ -39,7 +39,7 @@ pub fn Error.message(e: Error) -> str {
     }
 }
 
-priv fn plain(v: f64) -> str { if v == v.trunc() { "${v.to_i64()}" } else { "$v" } }
+pub fn plain(v: f64) -> str { if v == v.trunc() && v.abs() <= MAX_NUMBER { "${v.to_i64()}" } else { "$v" } }
 
 priv fn within(what: str, value: f64, low: f64, high: f64) -> f64 fails { Error } {
     if !(value >= low && value <= high) { fail .OutOfRange { what: what.clone(), low, high } }
