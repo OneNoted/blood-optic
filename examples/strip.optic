@@ -1,0 +1,58 @@
+canvas 1200 480 ffffff
+place photo cover lanczos3
+snapshot negative
+begin normal 1
+fill ffffff
+rect 0 0 240 480
+snapshot strip
+clear 00000000
+stamp negative 0 0
+grade -1 1 1 0
+matte strip alpha
+forget strip
+end
+begin normal 1
+fill ffffff
+rect 240 0 240 480
+snapshot strip
+clear 00000000
+stamp negative 0 0
+grade 0 1 1 0
+matte strip alpha
+forget strip
+end
+begin normal 1
+fill ffffff
+rect 480 0 240 480
+snapshot strip
+clear 00000000
+stamp negative 0 0
+grade 1 1 1 0
+matte strip alpha
+forget strip
+end
+begin normal 1
+fill ffffff
+rect 720 0 240 480
+snapshot strip
+clear 00000000
+stamp negative 0 0
+grade 2 1 1 0
+matte strip alpha
+forget strip
+end
+begin normal 1
+fill ffffff
+rect 960 0 240 480
+snapshot strip
+clear 00000000
+stamp negative 0 0
+grade 3 1 1 0
+matte strip alpha
+forget strip
+end
+fill ffffff
+rect 238 0 4 480
+rect 478 0 4 480
+rect 718 0 4 480
+rect 958 0 4 480
