@@ -35,7 +35,7 @@ blood pkg update
 blood build -o build/optic
 ```
 
-`blood pkg update` fetches the one package it uses, `image`, in the version that belongs to your Blood.
+`blood pkg update` fetches Blood's `image` package, and `verify` for the tests, in the versions that belong to your compiler.
 
 ## A first session
 
