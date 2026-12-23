@@ -52,7 +52,9 @@ async function probe() {
     let saved
     HTMLAnchorElement.prototype.click = function () { saved = this }
     $("save").click()
+    document.querySelector('[data-name="Relay"]').click()
     await until(() => saved, "nothing was saved")
+    await until(() => $("name").textContent === "Relay", "the drawing is not open")
     ensure(saved.download === "Corbière at dusk-optic.png", `saved as ${saved.download}`)
     const picture = new Image()
     picture.src = saved.href
@@ -79,7 +81,10 @@ const browser = spawn("chromium", [
 ], {stdio: "ignore"})
 const closed = once(browser, "exit")
 try {
-    const [request] = await once(listener, "request", {signal: AbortSignal.timeout(60_000)})
+    const [request] = await Promise.race([
+        once(listener, "request", {signal: AbortSignal.timeout(60_000)}),
+        closed.then(([code]) => { throw Error(`Chromium ended with ${code} before it opened the page. A shorter TMPDIR may help.`) }),
+    ])
     const result = (await request.toArray()).join("")
     if (result !== "page works") throw Error(result)
     console.log("ok sliders, history, looks, selection, comparison and export work in Chromium")

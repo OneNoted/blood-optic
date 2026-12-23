@@ -110,7 +110,7 @@ function summed(lists) {
     return total
 }
 
-let engineModule, crew, sampler, original, title
+let engineModule, crew, sampler, original, title, exported
 let metered = 0
 let settings = {...neutral}
 let tool = "view"
@@ -358,22 +358,25 @@ function openFile(file) {
 async function save() {
     if (!crew) return
     const {image, width, height} = original
+    const [source, wanted, state] = [crew, {...settings}, history[now]]
+    const name = `${title.replace(/\.[^.]*$/, "")}-optic.png`
     $("save").disabled = true
     say(`Developing ${width} × ${height} pixels`)
     let printer
     try {
-        const mask = await crew.mask()
+        const mask = await source.mask()
         const partial = mask.some(value => value < 255)
-        printer = new Crew(engineModule, pixels(image, width, height), partial ? enlarged(mask, width, height) : null, cores)
-        const {draw} = await printer.render(settings, 0, false)
+        printer = new Crew(engineModule, pixels(image, width, height), partial ? enlarged(mask, source, width, height) : null, cores)
+        const {draw} = await printer.render(wanted, 0, false)
         const sheet = new OffscreenCanvas(width, height)
         draw(sheet.getContext("2d"))
         const link = document.createElement("a")
-        link.download = `${title.replace(/\.[^.]*$/, "")}-optic.png`
+        link.download = name
         link.href = URL.createObjectURL(await sheet.convertToBlob({type: "image/png"}))
         link.click()
         setTimeout(() => URL.revokeObjectURL(link.href), 30_000)
-        say(`Saved ${link.download} at ${width} × ${height}.`)
+        exported = state
+        say(`Saved ${name} at ${width} × ${height}.`)
     } catch (error) {
         say(error.message)
     } finally {
@@ -382,11 +385,11 @@ async function save() {
     }
 }
 
-function enlarged(mask, width, height) {
-    if (width === crew.width && height === crew.height) return mask
-    const small = new ImageData(crew.width, crew.height)
+function enlarged(mask, source, width, height) {
+    if (width === source.width && height === source.height) return mask
+    const small = new ImageData(source.width, source.height)
     for (let i = 0; i < mask.length; i++) small.data.set([mask[i], mask[i], mask[i], 255], i * 4)
-    const sheet = new OffscreenCanvas(crew.width, crew.height)
+    const sheet = new OffscreenCanvas(source.width, source.height)
     sheet.getContext("2d").putImageData(small, 0, 0)
     const {data} = pixels(sheet, width, height)
     const large = new Uint8ClampedArray(width * height)
@@ -489,12 +492,17 @@ for (const button of $("selection").children) {
     }
 }
 
+function isSample() {
+    return [...$("samples").children].some(button => button.getAttribute("aria-pressed") === "true")
+}
+
 const recipes = {
     shadows() {
         wear({change: {ev: .8}, select: "shadows"})
     },
     color() {
         wear({change: {}})
+        if (!isSample()) return choose("pick")
         $("tolerance").value = .12
         pick([canvas.width * .62, canvas.height * .1])
         press($("overlay"), false)
@@ -554,6 +562,10 @@ document.onkeydown = event => {
     if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return
     event.preventDefault()
     step(event.shiftKey ? 1 : -1)
+}
+
+window.onbeforeunload = event => {
+    if (now > 0 && !isSample() && history[now] !== exported) event.preventDefault()
 }
 
 new ResizeObserver(() => { if (pressed("compare")) redraw() }).observe($("frame"))
