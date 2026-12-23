@@ -1,0 +1,71 @@
+<section class="darkroom" id="darkroom" aria-label="Darkroom" data-engine="engine.js" data-module="optic.wasm">
+    <div class="view">
+        <p class="name"><strong id="name">Corbière at dusk</strong> <span id="size">1200 × 800</span></p>
+        <button id="undo" title="Undo (Ctrl Z)" disabled>Undo</button>
+        <button id="redo" title="Redo (Ctrl Shift Z)" disabled>Redo</button>
+        <button id="compare" aria-pressed="false">Compare</button>
+        <button id="overlay" aria-pressed="false">Show mask</button>
+    </div>
+    <div class="file">
+        <input id="file" type="file" accept="image/*" aria-label="Photo to open" hidden>
+        <button id="open">Open a photo</button>
+        <button id="save" class="primary">Export PNG</button>
+    </div>
+    <div id="stage">
+        <div id="frame">
+            <img id="photo" src="corbiere.webp" width="1200" height="800" alt="Rocks and a lit lighthouse at the sea after sunset" fetchpriority="high">
+            <canvas id="canvas" role="img" aria-label="The photo with your adjustments" hidden></canvas>
+            <div id="cut" hidden><span>Before</span><span>After</span></div>
+            <input type="range" id="split" min="0" max="1" step=".01" value=".5" aria-label="Edge between before and after" hidden>
+            <div id="cursor" hidden></div>
+        </div>
+    </div>
+    <div id="looks" role="group" aria-label="Looks"></div>
+    <div class="foot">
+        <div id="samples" role="group" aria-label="Sample pictures">
+            <button data-name="Corbière at dusk" data-source="photo" aria-pressed="true"><img src="corbiere-small.webp" width="48" height="32" alt="Photo of Corbière"></button>
+            <button data-name="Relay" data-source="relay" aria-pressed="false"><img id="relay" src="relay.webp" width="48" height="32" alt="Drawing of a ringed planet"></button>
+            <button data-name="Point" data-source="point" aria-pressed="false"><img id="point" src="point.webp" width="48" height="32" alt="Drawing of a lighthouse"></button>
+        </div>
+        <p role="status" id="status">Drop a photo here, paste one, or open one.</p>
+        <p id="speed"></p>
+        <noscript><p>The darkroom needs JavaScript. The command line program does not.</p></noscript>
+    </div>
+    <div class="panel">
+        <canvas id="histogram" width="512" height="112" role="img" aria-label="Histogram of the visible picture"></canvas>
+        <div class="group">
+            <div class="head"><h2>Light</h2><button id="auto">Auto exposure</button></div>
+            <div id="light"></div>
+        </div>
+        <div class="group">
+            <div class="head"><h2>Color</h2><button id="reset">Reset all</button></div>
+            <div id="color"></div>
+        </div>
+        <div class="group">
+            <div class="head"><h2>Texture</h2></div>
+            <div id="texture"></div>
+        </div>
+        <div class="group">
+            <div class="head"><h2>Selection</h2></div>
+            <div id="selection">
+                <button data-select="all">All</button>
+                <button data-select="none">None</button>
+                <button data-select="invert">Invert</button>
+                <button data-select="shadows">Shadows</button>
+                <button data-select="midtones">Midtones</button>
+                <button data-select="highlights">Highlights</button>
+            </div>
+            <div id="tools">
+                <button data-tool="view" aria-pressed="true">View</button>
+                <button data-tool="add" aria-pressed="false">Brush</button>
+                <button data-tool="erase" aria-pressed="false">Erase</button>
+                <button data-tool="pick" aria-pressed="false">Pick color</button>
+            </div>
+            <div class="tune">
+                <label class="adjust" id="radiusControl" hidden>Radius <input type="range" min="1" max="200" value="60" id="radius"></label>
+                <label class="adjust" id="toleranceControl" hidden>Tolerance <input type="range" min="0" max=".6" step=".01" value=".1" id="tolerance"></label>
+                <p id="hint">The sliders change only what is selected.</p>
+            </div>
+        </div>
+    </div>
+</section>

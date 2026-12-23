@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optic: photo editor in your browser, nothing uploaded</title>
+<meta name="description" content="Open a photo and set exposure, contrast, color and grain with sliders. Optic runs in your browser, so the picture never leaves your computer.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#101013">
+<link rel="canonical" href="https://onenoted.github.io/blood-optic/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="touch.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Optic">
+<meta property="og:url" content="https://onenoted.github.io/blood-optic/">
+<meta property="og:title" content="Optic: photo editor in your browser, nothing uploaded">
+<meta property="og:description" content="Exposure, contrast, color, grain and selections on your own photo, on your own computer. Also a command line program that draws pictures from text files.">
+<meta property="og:image" content="https://onenoted.github.io/blood-optic/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Optic darkroom with a photo of a lighthouse at dusk, before and after an exposure change">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="darkroom.css">
+<link rel="stylesheet" href="site.css">
+<script type="module" src="studio.js"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://onenoted.github.io/blood-optic/#optic",
+      "name": "Optic",
+      "url": "https://onenoted.github.io/blood-optic/",
+      "description": "A photo editor that runs in the browser without uploading anything, and a command line program that draws, composites and converts images.",
+      "image": "https://onenoted.github.io/blood-optic/card.jpg",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Any with a web browser; Linux and macOS for the command line program",
+      "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "name": "blood-optic",
+      "codeRepository": "https://github.com/OneNoted/blood-optic",
+      "programmingLanguage": "Blood",
+      "targetProduct": {"@id": "https://onenoted.github.io/blood-optic/#optic"}
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header>
+    <a class="brand" href="./"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="5"/><path d="M7 25 25 7" stroke="currentColor" stroke-width="4"/></svg>Optic</a>
+    <h1>Edit a photo in your browser. It stays on your computer.</h1>
+    <nav aria-label="This page">
+        <a href="#command-line">Command line</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/OneNoted/blood-optic">Source</a>
+    </nav>
+</header>
+<main>
+{{darkroom}}
+<section class="band ninth">
+    <h2>Three things to try on this photo</h2>
+    <div class="recipe">
+        <h3>Lift only the dark parts</h3>
+        <p>Shadows selects dark pixels with a soft edge. Raise Exposure and the rocks and the sea come up while the sky stays as it was.</p>
+        <button data-recipe="shadows">Brighten the rocks</button>
+    </div>
+    <div class="recipe">
+        <h3>Turn one color</h3>
+        <p>Pick color selects everything that looks close to the pixel you click. Shift Hue and only the clouds and the water change.</p>
+        <button data-recipe="color">Turn the clouds green</button>
+    </div>
+    <div class="recipe">
+        <h3>Make a silver print</h3>
+        <p>No saturation, more contrast and a little grain. The grain comes from a fixed seed, so it holds still while you work.</p>
+        <button data-recipe="silver">Take out the color</button>
+    </div>
+    <div class="private">
+        <p>Open any picture that your browser can read: with the button, by dropping it here or by pasting it. You edit a preview of up to 1.2 million pixels, and Export PNG develops the original at up to 16.7 million.</p>
+        <p>There is no server behind this page. The browser decodes your photo, a 35 KB WebAssembly module changes it on up to eight cores, and the browser saves it. The page's own policy forbids requests to other hosts.</p>
+        <p class="ways"><a href="darkroom/">Open the darkroom in a full window</a> <a href="darkroom/index.html" download="optic-darkroom.html">Save it as one HTML file that works offline</a></p>
+    </div>
+</section>
+<section class="band eighteenth" id="light-and-numbers">
+    <div class="gray">
+        <h2>It mixes light, not file numbers</h2>
+        <p>The gray behind this text is a photographer's gray card. It gives back 18% of the light that falls on it. An image file writes that as 118 of 255, because files count brightness the way eyes do.</p>
+        <p>So the average of two file numbers is the wrong light. Optic turns the numbers into light first, then blends, blurs, resizes and exposes. Contrast turns around this gray, and Auto exposure brings the middle of your picture to it.</p>
+        <p>Each band of this page gives off twice the light of the one above: 9%, 18%, 36% and 72%.</p>
+    </div>
+    <figure class="stripes">
+        <div role="img" aria-label="Fine black and white stripes between two grays. The right gray matches the stripes, the left one is too dark."><span></span><span></span><span></span></div>
+        <figcaption>
+            <p><strong>128</strong> Average of the file numbers</p>
+            <p>Half black, half white</p>
+            <p><strong>188</strong> Average of the light, as Optic mixes it</p>
+        </figcaption>
+        <p>Step back or squint. The stripes match the gray on the right.</p>
+    </figure>
+</section>
+<section class="band third" id="command-line">
+    <h2>The same engine on the command line</h2>
+    <p class="lead">Optic is also a program for Linux and macOS. It draws a picture from a text file, one command per line. Layers, masks, blurs, noise and the darkroom's grading are lines as well, so a script can repeat them on any photo.</p>
+    <figure class="print wide">
+        <img src="strip.jpg" width="1200" height="480" loading="lazy" alt="A photo of rocks and sea in five vertical strips, from dark on the left to very bright on the right">
+        <figcaption>
+            <p>A test strip shows one photo at five exposures, one stop apart. Darkroom printers make it to find the right time. Here it is a 58-line scene, and this is one of its strips.</p>
+<pre><code>begin normal 1
+fill ffffff
+rect 480 0 240 480
+snapshot strip
+clear 00000000
+stamp negative 0 0
+grade 1 1 1 0
+matte strip alpha
+forget strip
+end</code></pre>
+<pre><code>optic render examples/strip.optic strip.jpg \
+  --image photo=site/corbiere.webp</code></pre>
+        </figcaption>
+    </figure>
+    <div class="pair">
+        <figure class="print">
+            <img src="point.webp" width="360" height="240" loading="lazy" alt="Drawing of a lighthouse on a cliff at sunset, its beam over the sea">
+            <figcaption>
+                <p>Shapes, gradients and curves with smooth edges. The whole drawing is 80 lines.</p>
+<pre><code>optic render examples/point.optic point.png</code></pre>
+            </figcaption>
+        </figure>
+        <figure class="print">
+            <picture><source media="(prefers-reduced-motion: reduce)" srcset="orbit-still.webp"><img src="orbit.png" width="128" height="80" loading="lazy" alt="Animated drawing of a moon that circles a planet"></picture>
+            <figcaption>
+                <p>Any number in a scene can follow keyframes. These 48 frames take 25 KB as an animated PNG, because each one stores only the pixels that changed.</p>
+<pre><code>optic animate examples/orbit.optic orbit.png</code></pre>
+            </figcaption>
+        </figure>
+    </div>
+    <div class="more">
+        <p>Single commands do the everyday work. Files can be PNG, JPEG, WebP, GIF, BMP, QOI or PPM.</p>
+<pre><code>optic resize photo.jpg 400x400 square.webp --fit cover
+optic over photo.jpg logo.png signed.png --x 40 --y 40 --opacity 0.6
+optic convert drawing.png small.png --layout indexed</code></pre>
+        <p><a href="https://github.com/OneNoted/blood-optic/blob/master/docs/scenes.md">Guide to the scene language</a></p>
+    </div>
+</section>
+<section class="band most" id="install">
+    <div class="column">
+        <h2>Install the program</h2>
+        <p>Download it for <a href="https://github.com/OneNoted/blood-optic/releases/latest/download/optic-linux-x86_64.tar.gz">Linux on x86-64</a>, <a href="https://github.com/OneNoted/blood-optic/releases/latest/download/optic-linux-arm64.tar.gz">Linux on arm64</a> or <a href="https://github.com/OneNoted/blood-optic/releases/latest/download/optic-macos-arm64.tar.gz">macOS on Apple silicon</a>. It is one file.</p>
+<pre><code>tar xzf optic-linux-x86_64.tar.gz
+optic/optic --help</code></pre>
+        <p>Or build it with <a href="https://blood-lang.org">Blood</a> and Clang:</p>
+<pre><code>git clone https://github.com/OneNoted/blood-optic
+cd blood-optic
+blood build -o build/optic</code></pre>
+        <h2>What it cannot do</h2>
+        <ul>
+            <li>It has no layers, crop or text in the darkroom. Layers are in the scene language.</li>
+            <li>Colors have 8 bits per channel between steps, so many strong changes in a row can show bands.</li>
+            <li>It ignores color profiles. Photos in a wide color space look duller than they should.</li>
+            <li>Pictures above 16.7 million pixels are reduced in the browser and refused by the program.</li>
+            <li>Blood is pre-alpha, and so is what is built with it.</li>
+        </ul>
+    </div>
+    <div class="column">
+        <h2>How it is made</h2>
+        <p>Optic is written in Blood, a new systems language. The engine is one package without any right to read files, use the network or see the clock, and the compiler checks that. The command line and the WebAssembly module are two thin packages around it.</p>
+        <p>This is the function behind the Exposure and Contrast sliders. It works on light, with 0.18 as the gray that contrast leaves alone.</p>
+<pre><code>priv fn Grade.tone(grade: Grade, light: f64) -> f64 {
+    let v = light * grade.gain
+    let turned = if grade.contrast == 1.0 { v } else {
+        MIDDLE_GRAY * (v / MIDDLE_GRAY).pow(grade.contrast)
+    }
+    std.f64.min(1.0, turned)
+}</code></pre>
+        <p>In the darkroom the picture is cut into bands. Each core develops one band in its own copy of the module, and the page puts them together again.</p>
+        <p><a href="https://github.com/OneNoted/blood-optic">Read the source on GitHub</a> or start with <a href="https://github.com/OneNoted/blood-optic/tree/master/docs">the guides</a>.</p>
+        <h2>From the same workshop</h2>
+        <ul>
+            <li><a href="https://onenoted.github.io/blood-groove/">Groove</a> edits and mixes sound the way this page edits light.</li>
+            <li><a href="https://onenoted.github.io/blood-galley/">Galley</a> turns a text file into a typeset PDF.</li>
+            <li><a href="https://onenoted.github.io/blood-ridgeline/">Ridgeline</a> draws contours, routes and views from elevation data.</li>
+        </ul>
+    </div>
+</section>
+</main>
+<footer>
+    <p>The photo shows Corbière Lighthouse on Jersey, by Luke Porter, <a href="https://commons.wikimedia.org/wiki/File:Corbi%C3%A8re_Lighthouse,_Jersey_(Unsplash).jpg">from Wikimedia Commons</a>, released under CC0. The drawings are made by Optic.</p>
+</footer>
+</body>
+</html>

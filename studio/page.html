@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optic darkroom: offline photo editor in one HTML file</title>
+<meta name="description" content="A photo editor in a single HTML file. Save this page and it works without a network: exposure, color, grain, selections and PNG export.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src data: 'wasm-unsafe-eval'; worker-src data:; connect-src data:; style-src data:; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#101013">
+<link rel="canonical" href="https://onenoted.github.io/blood-optic/darkroom/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="touch.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Optic">
+<meta property="og:url" content="https://onenoted.github.io/blood-optic/darkroom/">
+<meta property="og:title" content="Optic darkroom: offline photo editor in one HTML file">
+<meta property="og:description" content="Save this page and keep it. It edits photos without a network and never sends them anywhere.">
+<meta property="og:image" content="https://onenoted.github.io/blood-optic/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Optic darkroom with a photo of a lighthouse at dusk, before and after an exposure change">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="darkroom.css">
+<link rel="stylesheet" href="window.css">
+<script type="module" src="studio.js"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Optic darkroom",
+  "url": "https://onenoted.github.io/blood-optic/darkroom/",
+  "description": "A photo editor in a single HTML file that works offline.",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any with a web browser",
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+}
+</script>
+</head>
+<body>
+<header>
+    <h1><a href="https://onenoted.github.io/blood-optic/"><svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="5"/><path d="M7 25 25 7" stroke="currentColor" stroke-width="4"/></svg>Optic darkroom</a></h1>
+    <p>Save this page to keep it. It needs no network.</p>
+</header>
+<main>
+{{darkroom}}
+</main>
+</body>
+</html>

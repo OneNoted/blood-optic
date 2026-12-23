@@ -1,0 +1,148 @@
+.darkroom {
+    color-scheme: dark;
+    --accent: #ffad7b;
+    --ink: #f4f3f0;
+    --muted: #aeacb4;
+    --edge: #343337;
+    --panel: #1d1d21;
+    --room: #101013;
+    display: grid;
+    grid-template: "view file" auto "stage panel" minmax(0, 1fr) "looks panel" auto "foot panel" auto / minmax(0, 1fr) 304px;
+    background: var(--room);
+    color: var(--ink);
+    font: 14px/1.4 system-ui, sans-serif;
+}
+.darkroom [hidden] { display: none !important }
+.darkroom p, .darkroom h2 { margin: 0 }
+.darkroom button {
+    padding: 7px 12px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: none;
+    color: #d6d5da;
+    font: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.darkroom button:disabled { opacity: .4; cursor: default }
+.darkroom button:hover:enabled { background: #323136; color: #fff }
+.darkroom button[aria-pressed=true] { background: #47352d; color: var(--accent) }
+.darkroom button.primary { background: var(--accent); color: #28160e; font-weight: 650 }
+.darkroom button.primary:hover:enabled { background: #ffc49e; color: #28160e }
+.darkroom :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+.view { grid-area: view; display: flex; align-items: center; gap: 4px; padding: 12px 16px 12px 24px }
+.name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#size, #speed, #status, #hint { color: var(--muted); font-size: 13px }
+#size { margin-left: 6px }
+
+.file { grid-area: file; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 20px; border-left: 1px solid var(--edge); background: var(--panel) }
+#open { border-color: #55535b }
+
+#stage {
+    --ratio: 1.5;
+    --most: 3000px;
+    grid-area: stage;
+    display: grid;
+    place-items: center;
+    container-type: size;
+    min-height: 340px;
+    margin: 0 24px;
+}
+#frame {
+    --split: .5;
+    position: relative;
+    width: min(100cqw, 100cqh * var(--ratio), var(--most));
+    aspect-ratio: var(--ratio);
+    overflow: hidden;
+    background: repeating-conic-gradient(#2c2b30 0 25%, #36353a 0 50%) 0 / 18px 18px;
+}
+#photo, #canvas { display: block; width: 100%; height: 100% }
+#frame:not([data-tool=view]) #canvas { touch-action: none; cursor: crosshair }
+[data-drop] #frame { outline: 3px dashed var(--accent); outline-offset: 4px }
+#cursor { position: absolute; transform: translate(-50%, -50%); border: 1px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #0009; pointer-events: none }
+#cut { position: absolute; inset: 0 auto 0 calc(20px + (100% - 40px) * var(--split)); width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 4px #000a; pointer-events: none }
+#cut span { position: absolute; top: 12px; padding: 3px 9px; border-radius: 4px; background: #101013cc; font-size: 13px }
+#cut span:first-child { right: 14px }
+#cut span:last-child { left: 14px }
+#split { appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; pointer-events: none; touch-action: pan-y }
+#split::-webkit-slider-runnable-track { background: none }
+#split::-webkit-slider-thumb { appearance: none; width: 40px; height: 40px; border: 2px solid #fff; border-radius: 50%; background: #101013b3 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m13 12-6 6 6 6m10-12 6 6-6 6'/%3E%3C/svg%3E") center / 100%; cursor: ew-resize; pointer-events: auto }
+#split::-moz-range-track { background: none }
+#split::-moz-range-thumb { box-sizing: border-box; width: 40px; height: 40px; border: 2px solid #fff; border-radius: 50%; background: #101013b3 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m13 12-6 6 6 6m10-12 6 6-6 6'/%3E%3C/svg%3E") center / 100%; cursor: ew-resize; pointer-events: auto }
+.darkroom #split:focus-visible { outline: none }
+#split:focus-visible::-webkit-slider-thumb { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent) }
+#split:focus-visible::-moz-range-thumb { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent) }
+
+#looks { grid-area: looks; display: flex; justify-content: safe center; gap: 6px; padding: 14px 24px 10px; overflow-x: auto; scrollbar-width: none }
+#looks button { display: grid; flex: none; justify-items: center; gap: 5px; padding: 5px 5px 4px; font-size: 13px }
+#looks canvas { width: 96px; height: 60px; object-fit: cover; border-radius: 3px; background: #29282d }
+
+.foot { grid-area: foot; display: flex; align-items: center; gap: 16px; min-height: 58px; padding: 8px 24px; border-top: 1px solid var(--edge) }
+#status { flex: 1 }
+#samples { display: flex; gap: 4px }
+.darkroom #samples button { padding: 2px; line-height: 0 }
+.darkroom #samples button[aria-pressed=true] { border-color: var(--accent) }
+#samples img { width: 48px; height: 32px; object-fit: cover; border-radius: 4px }
+#speed { font-variant-numeric: tabular-nums; white-space: nowrap }
+
+.panel { grid-area: panel; padding: 0 20px 12px; border-left: 1px solid var(--edge); background: var(--panel) }
+#histogram { display: block; width: 100%; height: 56px; border-radius: 6px; background: #141417 }
+.head { display: flex; align-items: baseline; justify-content: space-between }
+.group { margin-top: 10px }
+.group + .group { margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--edge) }
+.head h2 { font: 650 14px/1.5 system-ui, sans-serif; letter-spacing: -.01em }
+.darkroom .head button { margin-right: -8px; padding: 3px 8px; color: var(--accent); font-size: 13px }
+.adjust { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 2px; color: #d6d5da; font-size: 13px }
+.darkroom .adjust button { margin-right: -6px; padding: 1px 6px; color: var(--ink); font-variant-numeric: tabular-nums; cursor: pointer }
+.adjust input { grid-column: span 2 }
+.adjust input {
+    appearance: none;
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    border-radius: 4px;
+    background: linear-gradient(#77757f, #77757f) center / 100% 3px no-repeat;
+    cursor: pointer;
+    touch-action: pan-y;
+}
+.adjust input::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; border: 1px solid #131316; border-radius: 50%; background: #fff }
+.adjust input::-moz-range-thumb { box-sizing: border-box; width: 15px; height: 15px; border: 1px solid #131316; border-radius: 50%; background: #fff }
+.adjust #hue { background-image: linear-gradient(to right, #308c94, #576dc0, #b465bc, #dc715b, #ceb647, #70ac54, #308c94) }
+#selection, #tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 6px; font-size: 13px }
+#tools { grid-template-columns: 1fr 1fr 1fr 1.6fr; gap: 2px; padding: 3px; border-radius: 9px; background: #2a2a2f }
+#selection button { padding: 4px 2px; border-color: #47464d }
+#tools button { padding: 4px 2px }
+.tune { min-height: 44px }
+.darkroom #hint { padding-top: 8px }
+
+@media (max-width: 1080px) {
+    .darkroom { grid-template-columns: minmax(0, 1fr) 272px }
+    .view { padding-left: 16px }
+    #stage { margin: 0 16px }
+    #looks { justify-content: start; padding-inline: 16px }
+    .foot { padding-inline: 16px }
+    #size { display: none }
+}
+@media (max-width: 900px) {
+    .darkroom { grid-template: "file" auto "stage" auto "view" auto "looks" auto "panel" auto "foot" auto / minmax(0, 1fr) }
+    .file { padding: 10px 16px; border: 0; background: none }
+    #stage { position: sticky; top: 0; z-index: 1; height: min(100vw / var(--ratio), 48svh); min-height: 0; margin: 0; background: var(--room) }
+    .view { justify-content: space-between; padding: 8px 10px }
+    .name { display: none }
+    #looks { padding: 0 10px 12px }
+    .panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0 32px; padding: 14px 16px 18px; border: 0; border-top: 1px solid var(--edge) }
+    .panel .group { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--edge) }
+    #histogram { grid-column: 1 / -1 }
+    .foot { flex-wrap: wrap; padding: 12px 16px; gap: 10px 16px }
+    #status { flex-basis: 60% }
+}
+@media (pointer: coarse) {
+    .darkroom button { min-height: 40px }
+    .darkroom .adjust button, .darkroom .head button { min-height: 32px }
+    .adjust { margin-top: 6px; font-size: 14px }
+    .adjust input { height: 36px }
+    .adjust input::-webkit-slider-thumb { width: 24px; height: 24px }
+    .adjust input::-moz-range-thumb { width: 24px; height: 24px }
+}

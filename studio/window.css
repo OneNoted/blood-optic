@@ -1,0 +1,12 @@
+html { background: #101013; color: #f4f3f0; font: 14px/1.4 system-ui, sans-serif }
+body { display: grid; grid-template-rows: auto 1fr; min-height: 100dvh; margin: 0 }
+header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 20px 9px 24px; border-bottom: 1px solid #343337; background: #1d1d21 }
+h1 { margin: 0; font-size: 18px; letter-spacing: -.02em }
+h1 a { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none }
+h1 svg { color: #ffad7b }
+header p { margin: 0; color: #aeacb4 }
+main { display: grid }
+@media (max-width: 900px) {
+    header { padding: 9px 16px }
+    header p { display: none }
+}

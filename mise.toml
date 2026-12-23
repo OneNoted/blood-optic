@@ -10,14 +10,21 @@ run = "blood test"
 [tasks.build]
 run = "blood build -o build/optic"
 
-[tasks.studio]
+[tasks.site]
+depends = ["build"]
 run = [
-  "blood build optic.studio --target wasm32-unknown-unknown --emit cdylib -o build/optic.wasm",
-  "blood run optic.studio.bundle.main -- build/optic.wasm build/studio.html",
+  "rm -rf build/site && mkdir -p build/site",
+  "blood build optic.studio --target wasm32-unknown-unknown --emit cdylib -o build/site/optic.wasm",
+  "build/optic render examples/point.optic build/site/point.webp",
+  "build/optic render examples/relay.optic build/site/relay.webp",
+  "build/optic render examples/strip.optic build/site/strip.jpg --image photo=site/corbiere.webp",
+  "build/optic render examples/orbit.optic build/site/orbit-still.webp",
+  "build/optic animate examples/orbit.optic build/site/orbit.png",
+  "blood run optic.studio.bundle.main -- build/site",
 ]
 
-[tasks.studio-test]
-depends = ["studio"]
+[tasks.site-test]
+depends = ["site"]
 run = ["node tests/module.mjs", "node tests/page.mjs"]
 
 [tasks.oracle]

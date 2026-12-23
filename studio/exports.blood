@@ -8,15 +8,17 @@ priv fn frame(source: [optic.Color], mask: [u8], width: u32) -> Option<optic.Siz
 
 @export("optic_develop")
 pub fn export_develop(
-    source: [optic.Color], mask: [u8], mut out: [optic.Color], width: u32,
+    source: [optic.Color], mask: [u8], mut out: [optic.Color], width: u32, height: u32, top: u32,
     exposure: f64, contrast: f64, saturation: f64, hue: f64,
     vignette: f64, grain: f64, seed: u32, split: f64,
 ) -> bool {
-    let size = frame(source, mask, width) ?? return false
+    let rows = (frame(source, mask, width) ?? return false).height
+    let band = Band { picture: optic.Size { width: width.to_u64(), height: height.to_u64() }, top: top.to_u64(), rows }
+    if !band.picture.is_valid() || band.top + rows > band.picture.height { return false }
     let grade = optic.Grade.new(exposure, contrast, saturation, hue) ?? return false
     if out.len() != source.len() || !(vignette.abs() <= 8.0) { return false }
     let look = Look { grade, vignette, grain: optic.Fraction.check(grain) ?? return false, seed }
-    develop(source, mask, mut out, size, look, optic.Fraction.check(split) ?? return false)
+    develop(source, mask, mut out, band, look, optic.Fraction.check(split) ?? return false)
     true
 }
 
@@ -52,11 +54,9 @@ pub fn export_select_tones(source: [optic.Color], mut mask: [u8], low: f64, high
 }
 
 @export("optic_select_color")
-pub fn export_select_color(source: [optic.Color], mut mask: [u8], index: u32, tolerance: f64, feather: f64) -> bool {
-    let at = index.to_u64()
-    if source.len() != mask.len() || at >= source.len() || source[at].a == 0 { return false }
-    if !(tolerance >= 0.0 && feather >= 0.0) { return false }
-    select_color(source, mut mask, source[at], tolerance, feather)
+pub fn export_select_color(source: [optic.Color], mut mask: [u8], r: u8, g: u8, b: u8, tolerance: f64, feather: f64) -> bool {
+    if source.len() != mask.len() || !(tolerance >= 0.0 && feather >= 0.0) { return false }
+    select_color(source, mut mask, optic.Color { r, g, b }, tolerance, feather)
     true
 }
 
