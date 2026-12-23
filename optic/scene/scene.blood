@@ -106,18 +106,20 @@ pub fn Scene.render(scene: Scene, frame: u64, images: Map<str, optic.Image>) -> 
     move stage.canvas
 }
 
+priv fn Scene.render_next(scene: Scene, frame: u64, size: optic.Size, images: Map<str, optic.Image>) -> optic.Image fails { Error } {
+    let img = scene.render(frame, images)?
+    if img.size() != size { fail Error { frame: .Some(frame), line: .Some(scene.canvas_line), problem: .CanvasChanged } }
+    img
+}
+
 pub fn Scene.animate(scene: Scene, images: Map<str, optic.Image>) -> Vec<u8> fails { Error } {
     let .Some(timing) = scene.timing else { fail Error { problem: .NoTimeline } }
-    let before = scene.render(0, images)?
-    let out = optic.png.Writer.animation(before.size(), timing.frames.to_u32(), timing.plays)
-    out.frame(before, before.bounds(), timing.fps)
-    for frame in 1..timing.frames {
-        let img = scene.render(frame, images)?
-        if img.size() != before.size() { fail Error { frame: .Some(frame), line: .Some(scene.canvas_line), problem: .CanvasChanged } }
-        out.frame(img, img.changed(before) ?? optic.Rect { left: 0, top: 0, right: 1, bottom: 1 }, timing.fps)
-        before = move img
-    }
-    out.finish()
+    let first = scene.render(0, images)?
+    let size = first.size()
+    let animation = optic.png.Animation.new(size, timing.frames.to_u32(), timing.plays, timing.fps)
+    animation.push(first)
+    for frame in 1..timing.frames { animation.push(scene.render_next(frame, size, images)?) }
+    animation.finish()
 }
 
 pub fn Scene.sheet(scene: Scene, columns: u64, images: Map<str, optic.Image>) -> optic.Image fails { Error } {
@@ -129,9 +131,7 @@ pub fn Scene.sheet(scene: Scene, columns: u64, images: Map<str, optic.Image>) ->
     let out = try { optic.Image.filled(size, optic.CLEAR)? } catch { error => fail Error { problem: .Raster(error) } }
     out.paste(first, 0, 0)
     for frame in 1..frames {
-        let img = scene.render(frame, images)?
-        if img.size() != cell { fail Error { frame: .Some(frame), line: .Some(scene.canvas_line), problem: .CanvasChanged } }
-        out.paste(img, frame % columns * cell.width, frame / columns * cell.height)
+        out.paste(scene.render_next(frame, cell, images)?, frame % columns * cell.width, frame / columns * cell.height)
     }
     out
 }

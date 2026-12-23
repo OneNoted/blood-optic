@@ -1,0 +1,76 @@
+namespace optic.png
+
+pub struct Animation {
+    priv out: Vec<u8>
+    priv fps: u8
+    priv sequence: u32 = 0
+    priv shown: Option<optic.Image> = .None
+}
+
+pub fn Animation.new(size: optic.Size, frames: u32, plays: u32, fps: u8) -> Animation {
+    let control: Vec<u8> = []
+    control.push_u32_be(frames)
+    control.push_u32_be(plays)
+    let out = open(size, 8, TRUECOLOR, false)
+    chunk(mut out, b"acTL", control)
+    Animation { out, fps }
+}
+
+pub fn Animation.push(mut a: Animation, move img: optic.Image) {
+    if a.shown is .Some(before) {
+        let patch = Patch.between(before, img)
+        a.announce(patch.area, patch.over)
+        let data: Vec<u8> = []
+        data.push_u32_be(a.next_sequence())
+        let _ = std.compress.deflate.deflate_zlib_into(filtered(patch.pixels, patch.area.size().width), mut data)
+        chunk(mut a.out, b"fdAT", data)
+    } else {
+        a.announce(img.bounds(), false)
+        chunk(mut a.out, b"IDAT", std.compress.deflate.deflate_zlib(filtered(img.pixels(), img.size().width)))
+    }
+    a.shown = .Some(img)
+}
+
+pub fn Animation.finish(move a: Animation) -> Vec<u8> {
+    chunk(mut a.out, b"IEND", [])
+    move a.out
+}
+
+priv fn Animation.announce(mut a: Animation, area: optic.Rect, over: bool) {
+    let size = area.size()
+    let control: Vec<u8> = []
+    control.push_u32_be(a.next_sequence())
+    for v in [size.width, size.height, area.left, area.top] { control.push_u32_be(v.to_u32()) }
+    control.push_u16_be(1)
+    control.push_u16_be(a.fps.to_u16())
+    control.push_bytes([0, if over { 1 } else { 0 }])
+    chunk(mut a.out, b"fcTL", control)
+}
+
+priv fn Animation.next_sequence(mut a: Animation) -> u32 {
+    a.sequence += 1
+    a.sequence - 1
+}
+
+priv struct Patch {
+    area: optic.Rect
+    over: bool
+    pixels: Vec<optic.Color>
+}
+
+priv fn Patch.between(before: optic.Image, img: optic.Image) -> Patch {
+    let area = img.changed(before) ?? optic.Rect { left: 0, top: 0, right: 1, bottom: 1 }
+    let whole: Vec<optic.Color> = []
+    let sparse: Vec<optic.Color> = []
+    let over = true
+    for y in area.top..area.bottom {
+        for x in area.left..area.right {
+            let color = img.at(x, y)
+            let same = color == before.at(x, y)
+            whole.push(color)
+            sparse.push(if same { optic.CLEAR } else { color })
+            if !same && color.a < 255 { over = false }
+        }
+    }
+    Patch { area, over, pixels: if over { sparse } else { whole } }
+}

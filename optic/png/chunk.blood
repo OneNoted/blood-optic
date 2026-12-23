@@ -1,0 +1,42 @@
+namespace optic.png
+
+priv const TRUECOLOR: u8 = 6
+priv const INDEXED: u8 = 3
+
+priv fn open(size: optic.Size, depth: u8, kind: u8, interlaced: bool) -> Vec<u8> {
+    let header: Vec<u8> = []
+    header.push_u32_be(size.width.to_u32())
+    header.push_u32_be(size.height.to_u32())
+    header.push_bytes([depth, kind, 0, 0, if interlaced { 1 } else { 0 }])
+    let out: Vec<u8> = b"\x89PNG\r\n\x1a\n"
+    chunk(mut out, b"IHDR", header)
+    out
+}
+
+priv fn chunk(mut out: Vec<u8>, tag: [u8; 4], body: [u8]) {
+    out.push_u32_be(body.len().to_u32())
+    let start = out.len()
+    out.push_bytes(tag)
+    out.push_bytes(body)
+    let checksum = std.hash.crc32(out.view_of()[start..])
+    out.push_u32_be(checksum)
+}
+
+priv fn finish(move out: Vec<u8>, rows: [u8]) -> Vec<u8> {
+    chunk(mut out, b"IDAT", std.compress.deflate.deflate_zlib(rows))
+    chunk(mut out, b"IEND", [])
+    out
+}
+
+priv fn filtered(pixels: [optic.Color], width: u64) -> Vec<u8> {
+    let bytes = optic.rgba_bytes(pixels)
+    let stride = width * 4
+    let height = pixels.len() / width
+    let out = Vec.zeroed_u8(height * (stride + 1))
+    for y in 0..height {
+        let above = if y == 0 { bytes.view_of()[..0] } else { bytes.view_of()[(y - 1) * stride..y * stride] }
+        let line = out.slice_mut(y * (stride + 1), (y + 1) * (stride + 1))
+        image.png.filter_row(bytes.view_of()[y * stride..(y + 1) * stride], above, false, mut line)
+    }
+    out
+}

@@ -1,7 +1,10 @@
 namespace optic.png
 
 priv fn noisy(mut t: std.Tape, size: optic.Size, colors: u64) -> optic.Image fails { optic.Error } {
-    let palette: Vec<optic.Color> = [optic.Color { r: i.to_u8(), g: t.draw(), b: 55, a: t.draw() } for i in 0..colors]
+    let opaque = t.bool()
+    let palette: Vec<optic.Color> = [
+        optic.Color { r: i.to_u8(), g: t.draw(), b: 55, a: if opaque { 255 } else { t.draw() } } for i in 0..colors
+    ]
     optic.Image.from_pixels(size, [palette[t.pick(colors)] for _ in 0..size.area()])?
 }
 
@@ -66,10 +69,9 @@ test "an animation replays to its frames, patch by patch" {
         let count = t.uint_span(1, 5)
         let frames: Vec<optic.Image> = []
         for _ in 0..count { frames.push(noisy(mut t, size, 3) ?? return false) }
-        let w = Writer.animation(size, count.to_u32(), 3)
-        w.frame(frames[0], frames[0].bounds(), 19)
-        for i in 1..count { w.frame(frames[i], frames[i].changed(frames[i - 1]) ?? frames[i].bounds(), 19) }
-        replays(w.finish(), frames) ?? false
+        let animation = Animation.new(size, count.to_u32(), 3, 19)
+        for img in frames { animation.push(img.clone()) }
+        replays(animation.finish(), frames) ?? false
     }
 }
 
@@ -78,6 +80,7 @@ priv fn replays(png: Vec<u8>, frames: Vec<optic.Image>) -> bool fails { std.Malf
     let canvas = optic.Image.filled(frames[0].size(), optic.CLEAR)?
     let sequence: u32 = 0
     let area = canvas.bounds()
+    let over = false
     let shown: u64 = 0
     for part in parts {
         if part.tag == "acTL" && part.body != [0, 0, 0, frames.len().to_u8(), 0, 0, 0, 3] { return false }
@@ -88,13 +91,17 @@ priv fn replays(png: Vec<u8>, frames: Vec<optic.Image>) -> bool fails { std.Malf
         if part.tag == "fcTL" {
             let v = [std.bytes.load_u32_be(part.body, 4 * i).to_u64() for i in 1..5u64]
             area = optic.Rect { left: v[2], top: v[3], right: v[2] + v[0], bottom: v[3] + v[1] }
-            if part.body.view_of()[20..] != [0u8, 1, 0, 19, 0, 0] { return false }
+            if part.body.view_of()[20..25] != [0u8, 1, 0, 19, 0] { return false }
+            over = part.body[25] == 1
         }
         if part.tag == "IDAT" || part.tag == "fdAT" {
             let data = part.body.view_of()[if part.tag == "fdAT" { 4 } else { 0 }..]
             let still = open(area.size(), 8, TRUECOLOR, false)
             chunk(mut still, b"IDAT", data)
-            canvas.paste(optic.Image.decode(still.finish())?, area.left, area.top)
+            chunk(mut still, b"IEND", [])
+            let patch = optic.Image.decode(still)?
+            if over { canvas.composite(patch, area.left.to_i32(), area.top.to_i32(), optic.Blend {}) }
+            else { canvas.paste(patch, area.left, area.top) }
             if canvas != frames[shown] { return false }
             shown += 1
         }

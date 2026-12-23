@@ -1,0 +1,37 @@
+namespace optic.png
+
+@derive(Copy)
+priv struct Pass {
+    left: u64
+    top: u64
+    dx: u64
+    dy: u64
+}
+
+priv const ADAM7: [Pass; 7] = [
+    Pass { left: 0, top: 0, dx: 8, dy: 8 },
+    Pass { left: 4, top: 0, dx: 8, dy: 8 },
+    Pass { left: 0, top: 4, dx: 4, dy: 8 },
+    Pass { left: 2, top: 0, dx: 4, dy: 4 },
+    Pass { left: 0, top: 2, dx: 2, dy: 4 },
+    Pass { left: 1, top: 0, dx: 2, dy: 2 },
+    Pass { left: 0, top: 1, dx: 1, dy: 2 },
+]
+
+priv fn steps(from: u64, length: u64, step: u64) -> u64 {
+    if from >= length { 0 } else { (length - from + step - 1) / step }
+}
+
+pub fn encode_interlaced(img: optic.Image) -> Vec<u8> {
+    let size = img.size()
+    let rows: Vec<u8> = []
+    for pass in ADAM7 {
+        let columns = steps(pass.left, size.width, pass.dx)
+        let pixels: Vec<optic.Color> = []
+        for j in 0..steps(pass.top, size.height, pass.dy) {
+            for i in 0..columns { pixels.push(img.at(pass.left + i * pass.dx, pass.top + j * pass.dy)) }
+        }
+        if pixels.len() > 0 { rows.push_bytes(filtered(pixels, columns)) }
+    }
+    finish(open(size, 8, TRUECOLOR, true), rows)
+}
