@@ -5,7 +5,12 @@ pub struct Words {
     priv at: u64 = 1
 }
 
-pub fn Words.new(move words: Vec<str>) -> Words { Words { words } }
+pub fn Words.new(move words: Vec<str>) -> Words fails { Problem } {
+    let form = form_of(words[0]) ?? fail .UnknownCommand(words[0].clone())
+    let places = form.split_whitespace()
+    if !places.contains("...") && words.len() != places.len() + 1 { fail .Usage(words[0].clone()) }
+    Words { words }
+}
 
 pub fn Words.has_more(w: Words) -> bool { w.at < w.words.len() }
 
@@ -23,6 +28,18 @@ priv fn read<T: cli.Value>(word: str) -> T fails { Problem } {
     }
 }
 
+priv fn read_whole(word: str) -> u64 fails { Problem } {
+    std.num.parse_u64(word) ?? fail .BadWord { text: word.clone(), expected: "a whole number of 0 or more" }
+}
+
+pub fn Words.whole(mut w: Words) -> u64 fails { Problem } { read_whole(w.next()?)? }
+
+pub fn Words.whole32(mut w: Words) -> u32 fails { Problem } {
+    let value = w.whole()?
+    if value > std.u32.MAX.to_u64() { fail .BadWord { text: "$value", expected: "a whole number up to ${std.u32.MAX}" } }
+    value.to_u32()
+}
+
 pub fn Words.number(mut w: Words) -> f64 fails { Problem } {
     let value: f64 = w.next()?
     if !(value.abs() <= optic.MAX_NUMBER) {
@@ -36,9 +53,5 @@ pub fn Words.point(mut w: Words) -> optic.Point fails { Problem } {
 }
 
 pub fn Words.size(mut w: Words) -> optic.Size fails { Problem } {
-    optic.Size { width: w.next()?, height: w.next()? }
-}
-
-pub fn Words.finish(w: Words) fails { Problem } {
-    if w.has_more() { fail w.misused() }
+    optic.Size { width: w.whole()?, height: w.whole()? }
 }

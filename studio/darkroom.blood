@@ -83,7 +83,7 @@ priv fn contrasted(c: u8, mean: f64, amount: f64, threshold: f64) -> u8 {
     optic.Space.Linear.encode(light + amount * detail)
 }
 
-pub const BINS: u64 = 1024
+priv const BINS: u64 = 1024
 
 priv fn brightness(c: optic.Color) -> u8 { optic.Space.Linear.encode(c.luminance()) }
 

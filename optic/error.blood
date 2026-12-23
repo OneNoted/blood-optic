@@ -27,7 +27,7 @@ pub fn Error.message(e: Error) -> str {
         .NotPositive(what) => "$what must be positive",
         .FlatGradient => "gradient endpoints are too close",
         .SingularMatrix => "singular matrix: the transform flattens the image",
-        .TooFewPoints => "a path needs at least three points",
+        .TooFewPoints => "a polygon or path needs at least three points",
         .PathTooComplex => "path exceeds $MAX_VERTICES vertices",
         .MaskMismatch { image, mask } => "a mask of $mask does not fit an image of $image",
         .UnevenCells { sheet, cell } => "cells of $cell do not divide a sheet of $sheet evenly",

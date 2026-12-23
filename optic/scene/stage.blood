@@ -1,6 +1,6 @@
 namespace optic.scene
 
-pub const MAX_STORED: u64 = 33_554_432
+priv const MAX_STORED: u64 = 33_554_432
 
 priv struct Group {
     below: optic.Image

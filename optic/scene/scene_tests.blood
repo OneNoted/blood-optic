@@ -19,14 +19,23 @@ test "commands may be indented and end in a carriage return" {
 test "every command of the syntax list is understood" {
     for (name, form) in FORMS {
         assert syntax().contains("$name $form".trim_end())
-        assert !refusal("canvas 1 1 000000\n$name").contains("unknown command")
+        assert !refusal("canvas 1 1 000000\n$name $form").contains("unknown command")
     }
+}
+
+test "a wrong number of arguments shows the form, whatever the words are" {
+    assert refusal("canvas 1 1 000000\nhalftone 6 ffffff 000000") == "line 2: usage: halftone PITCH DEGREES INK PAPER"
+    assert refusal("canvas 1 1 000000\nmatte alpha") == "line 2: usage: matte NAME alpha|luma|inverse-alpha|inverse-luma"
+    assert refusal("canvas 1 000000") == "line 1: usage: canvas WIDTH HEIGHT COLOR"
+    assert refusal("canvas 1 1 000000\npolygon 0 0 1 1 2") == "line 2: usage: polygon X0 Y0 X1 Y1 X2 Y2 ..."
 }
 
 test "problems name their line and what was expected" {
     assert refusal("canvas 3 2 000000\n\nrect 0 1 2") == "line 3: usage: rect X Y WIDTH HEIGHT"
     assert refusal("canvas 1 1 000000\nbegin normal 1\nend 4") == "line 3: usage: end"
     assert refusal("canvas 1 1 000000\nfill red") == "line 2: expected a color such as ff8040 or ff804080, found 'red'"
+    assert refusal("canvas 1 1 000000\ngrow 1.5") == "line 2: expected a whole number of 0 or more, found '1.5'"
+    assert refusal("canvas 1 1 000000\ngrain 4294967296 0.1") == "line 2: expected a whole number up to 4294967295, found '4294967296'"
     assert refusal("canvas 1 1 000000\nmode dodge").starts_with("line 2: expected ")
     assert refusal("canvas 1 1 000000\nblur 40 clear") == "line 2: blur sigma must be 0.1 to 32"
     assert refusal("canvas 1 1 000000\npath M 0 0 C 1 1 2 2").starts_with("line 2: usage: path M X Y")

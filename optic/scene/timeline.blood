@@ -7,18 +7,16 @@ pub struct Timing {
     pub plays: u32
 }
 
-pub const MAX_FPS: u8 = 120
-pub const MAX_FRAMES: u64 = 1000
+priv const MAX_FPS: u64 = 120
+priv const MAX_FRAMES: u64 = 1000
 
 pub fn Timing.parse(move words: Vec<str>) -> Timing fails { Problem } {
-    let w = Words.new(move words)
-    let fps: u8 = w.next()?
+    let w = Words.new(move words)?
+    let fps = w.whole()?
     if fps == 0 || fps > MAX_FPS { fail .BadWord { text: "$fps", expected: "1 to $MAX_FPS frames per second" } }
-    let frames: u64 = w.next()?
+    let frames = w.whole()?
     if frames == 0 || frames > MAX_FRAMES { fail .BadWord { text: "$frames", expected: "1 to $MAX_FRAMES frames" } }
-    let plays: u32 = w.next()?
-    w.finish()?
-    Timing { fps, frames, plays }
+    Timing { fps: fps.to_u8(), frames, plays: w.whole32()? }
 }
 
 @derive(Copy, Eq, Show, cli.Value)
@@ -43,7 +41,7 @@ pub struct Track {
 
 pub fn Track.parse(move words: Vec<str>, frames: u64) -> (str, Track) fails { Problem } {
     let kind = words[0].clone()
-    let w = Words.new(move words)
+    let w = Words.new(move words)?
     let name: str = w.next()?
     let easing: Easing = w.next()?
     let motion: Motion = match kind {
@@ -51,7 +49,6 @@ pub fn Track.parse(move words: Vec<str>, frames: u64) -> (str, Track) fails { Pr
         "index" => .Index(keys(w.next()?, frames)?),
         _ => .Number(keys(w.next()?, frames)?),
     }
-    w.finish()?
     (name, Track { easing, motion })
 }
 
@@ -59,7 +56,7 @@ priv fn keys<T: cli.Value>(text: str, frames: u64) -> Vec<Key<T>> fails { Proble
     let out: Vec<Key<T>> = []
     for field in text.split(",") {
         let pair = field.split_once(":") ?? fail .BadWord { text: field.clone(), expected: "a key such as 12:VALUE" }
-        let at: u64 = read(pair.before)?
+        let at = read_whole(pair.before)?
         if at > frames || (out.len() > 0 && at <= out[out.len() - 1].at) {
             fail .BadWord { text: field.clone(), expected: "keys in order, up to frame $frames" }
         }

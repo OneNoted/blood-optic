@@ -1,6 +1,6 @@
 namespace optic
 
-pub const MAX_VERTICES: u64 = 8192
+priv const MAX_VERTICES: u64 = 8192
 
 priv const FLATNESS: f64 = 1.0 / 64.0
 priv const SCANS: u64 = 8

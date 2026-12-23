@@ -47,7 +47,7 @@ priv const FORMS: [(str, str); 39] = [
     ("ring", "X Y RADIUS WIDTH"),
     ("line", "X0 Y0 X1 Y1 WIDTH"),
     ("polygon", "X0 Y0 X1 Y1 X2 Y2 ..."),
-    ("path", "M X Y [L X Y | Q CX CY X Y | C CX CY DX DY X Y]... [Z]"),
+    ("path", "M X Y [L X Y | Q CX CY X Y | C CX CY DX DY X Y] ... [Z]"),
     ("begin", "MODE OPACITY"),
     ("end", ""),
     ("clear", "COLOR"),
@@ -83,12 +83,14 @@ pub fn syntax() -> str {
     out
 }
 
-priv fn usage(command: str) -> str {
+priv fn form_of(command: str) -> Option<str> {
     for (name, form) in FORMS {
-        if name == command { return "$name $form".trim_end() }
+        if name == command { return .Some(form.clone()) }
     }
-    command.clone()
+    .None
 }
+
+priv fn usage(command: str) -> str { "$command ${form_of(command) ?? ""}".trim_end() }
 
 @derive(Copy)
 pub struct Canvas {
@@ -97,16 +99,14 @@ pub struct Canvas {
 }
 
 pub fn Canvas.parse(move words: Vec<str>) -> Canvas fails { Problem } {
-    let w = Words.new(move words)
-    let canvas = Canvas { size: w.size()?, color: w.next()? }
-    w.finish()?
-    canvas
+    let w = Words.new(move words)?
+    Canvas { size: w.size()?, color: w.next()? }
 }
 
 pub fn Command.parse(move words: Vec<str>) -> Command fails { Problem } {
     let name = words[0].clone()
-    let w = Words.new(move words)
-    let command: Command = match name {
+    let w = Words.new(move words)?
+    match name {
         "fill" => .Fill(w.next()?),
         "linear" => .Linear { from: w.point()?, to: w.point()?, stops: w.next()? },
         "radial" => .Radial { center: w.point()?, radius: w.number()?, stops: w.next()? },
@@ -121,12 +121,12 @@ pub fn Command.parse(move words: Vec<str>) -> Command fails { Problem } {
         "snapshot" => .Snapshot(w.next()?),
         "forget" => .Forget(w.next()?),
         "stamp" => .Stamp { name: w.next()?, x: w.next()?, y: w.next()? },
-        "sprite" => .Sprite { name: w.next()?, cell: w.size()?, index: w.next()?, x: w.next()?, y: w.next()? },
+        "sprite" => .Sprite { name: w.next()?, cell: w.size()?, index: w.whole()?, x: w.next()?, y: w.next()? },
         "place" => .Place { name: w.next()?, fit: w.next()?, filter: w.next()? },
         "warp" => .Warp { name: w.next()?, matrix: w.next()?, sampling: w.next()? },
         "matte" => .Matte { name: w.next()?, matte: w.next()? },
-        "grow" => .Spread { spread: .Grow, radius: w.next()? },
-        "shrink" => .Spread { spread: .Shrink, radius: w.next()? },
+        "grow" => .Spread { spread: .Grow, radius: w.whole()? },
+        "shrink" => .Spread { spread: .Shrink, radius: w.whole()? },
         "tint" => .Tint(w.next()?),
         "blur" => .Blur { sigma: w.number()?, edge: w.next()? },
         "shadow" => .Shadow(optic.Shadow { dx: w.next()?, dy: w.next()?, sigma: w.number()?, ink: w.next()? }),
@@ -135,15 +135,13 @@ pub fn Command.parse(move words: Vec<str>) -> Command fails { Problem } {
         "noise" => .Texture { noise: w.noise(.Smooth)?, stops: w.next()? },
         "turbulence" => .Texture { noise: w.noise(.Folded)?, stops: w.next()? },
         "halftone" => .Halftone(raster(try optic.Halftone.new(w.number()?, w.number()?, w.next()?, w.next()?))?),
-        "grain" => .Grain { seed: w.next()?, strength: w.next()? },
+        "grain" => .Grain { seed: w.whole32()?, strength: w.next()? },
         _ => fail .UnknownCommand(name),
     }
-    w.finish()?
-    command
 }
 
 priv fn Words.noise(mut w: Words, style: optic.NoiseStyle) -> optic.Noise fails { Problem } {
-    raster(try optic.Noise.new(w.next()?, w.next()?, w.next()?, w.next()?, style))?
+    raster(try optic.Noise.new(w.whole32()?, w.whole()?, w.whole()?, w.whole()?, style))?
 }
 
 priv fn Words.shape(mut w: Words, name: str) -> Result<optic.Shape, optic.Error> fails { Problem } {
