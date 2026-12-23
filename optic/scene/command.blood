@@ -93,10 +93,9 @@ pub struct Canvas {
 
 pub fn Canvas.parse(move words: Vec<str>) -> Canvas fails { Problem } {
     let w = Words.new(move words)
-    let size = w.size()?
-    let color: optic.Color = w.next()?
+    let canvas = Canvas { size: w.size()?, color: w.next()? }
     w.finish()?
-    Canvas { size, color }
+    canvas
 }
 
 pub fn Command.parse(move words: Vec<str>) -> Command fails { Problem } {
@@ -104,132 +103,58 @@ pub fn Command.parse(move words: Vec<str>) -> Command fails { Problem } {
     let w = Words.new(move words)
     let command: Command = match name {
         "fill" => .Fill(w.next()?),
-        "linear" => {
-            let from = w.point()?
-            let to = w.point()?
-            .Linear { from, to, stops: w.next()? }
-        },
-        "radial" => {
-            let center = w.point()?
-            let radius = w.number()?
-            .Radial { center, radius, stops: w.next()? }
-        },
+        "linear" => .Linear { from: w.point()?, to: w.point()?, stops: w.next()? },
+        "radial" => .Radial { center: w.point()?, radius: w.number()?, stops: w.next()? },
         "opacity" => .Opacity(w.next()?),
         "mode" => .Mode(w.next()?),
         "space" => .Space(w.next()?),
-        "rect" | "roundrect" | "circle" | "ring" | "line" | "polygon" | "path" => .Draw(w.shape(name)?),
-        "begin" => {
-            let mode: optic.Mode = w.next()?
-            .Begin { mode, opacity: w.next()? }
-        },
+        "path" => .Draw(w.path()?),
+        "rect" | "roundrect" | "circle" | "ring" | "line" | "polygon" => .Draw(raster(w.shape(name)?)?),
+        "begin" => .Begin { mode: w.next()?, opacity: w.next()? },
         "end" => .End,
         "clear" => .Clear(w.next()?),
         "snapshot" => .Snapshot(w.next()?),
         "forget" => .Forget(w.next()?),
-        "stamp" => {
-            let image: str = w.next()?
-            let x: i32 = w.next()?
-            .Stamp { name: image, x, y: w.next()? }
-        },
-        "sprite" => {
-            let image: str = w.next()?
-            let cell = w.size()?
-            let index: u64 = w.next()?
-            let x: i32 = w.next()?
-            .Sprite { name: image, cell, index, x, y: w.next()? }
-        },
-        "place" => {
-            let image: str = w.next()?
-            let fit: optic.Fit = w.next()?
-            .Place { name: image, fit, filter: w.next()? }
-        },
-        "warp" => {
-            let image: str = w.next()?
-            let matrix: optic.Matrix = w.next()?
-            .Warp { name: image, matrix, sampling: w.next()? }
-        },
-        "matte" => {
-            let image: str = w.next()?
-            .Matte { name: image, matte: w.next()? }
-        },
+        "stamp" => .Stamp { name: w.next()?, x: w.next()?, y: w.next()? },
+        "sprite" => .Sprite { name: w.next()?, cell: w.size()?, index: w.next()?, x: w.next()?, y: w.next()? },
+        "place" => .Place { name: w.next()?, fit: w.next()?, filter: w.next()? },
+        "warp" => .Warp { name: w.next()?, matrix: w.next()?, sampling: w.next()? },
+        "matte" => .Matte { name: w.next()?, matte: w.next()? },
         "grow" => .Spread { spread: .Grow, radius: w.next()? },
         "shrink" => .Spread { spread: .Shrink, radius: w.next()? },
         "tint" => .Tint(w.next()?),
-        "blur" => {
-            let sigma = w.number()?
-            .Blur { sigma, edge: w.next()? }
-        },
-        "shadow" => {
-            let dx: i32 = w.next()?
-            let dy: i32 = w.next()?
-            let sigma = w.number()?
-            .Shadow(optic.Shadow { dx, dy, sigma, ink: w.next()? })
-        },
-        "grade" => {
-            let exposure = w.number()?
-            let contrast = w.number()?
-            let saturation = w.number()?
-            .Grade(raster(try optic.Grade.new(exposure, contrast, saturation, w.number()?))?)
-        },
-        "curve" => {
-            let target: optic.Target = w.next()?
-            .Curve { target, curve: w.next()? }
-        },
-        "noise" => w.texture(.Smooth)?,
-        "turbulence" => w.texture(.Folded)?,
-        "halftone" => {
-            let pitch = w.number()?
-            let degrees = w.number()?
-            let ink: optic.Color = w.next()?
-            .Halftone(raster(try optic.Halftone.new(pitch, degrees, ink, w.next()?))?)
-        },
-        "grain" => {
-            let seed: u32 = w.next()?
-            .Grain { seed, strength: w.next()? }
-        },
+        "blur" => .Blur { sigma: w.number()?, edge: w.next()? },
+        "shadow" => .Shadow(optic.Shadow { dx: w.next()?, dy: w.next()?, sigma: w.number()?, ink: w.next()? }),
+        "grade" => .Grade(raster(try optic.Grade.new(w.number()?, w.number()?, w.number()?, w.number()?))?),
+        "curve" => .Curve { target: w.next()?, curve: w.next()? },
+        "noise" => .Texture { noise: w.noise(.Smooth)?, stops: w.next()? },
+        "turbulence" => .Texture { noise: w.noise(.Folded)?, stops: w.next()? },
+        "halftone" => .Halftone(raster(try optic.Halftone.new(w.number()?, w.number()?, w.next()?, w.next()?))?),
+        "grain" => .Grain { seed: w.next()?, strength: w.next()? },
         _ => fail .UnknownCommand(name),
     }
     w.finish()?
     command
 }
 
-priv fn Words.texture(mut w: Words, style: optic.NoiseStyle) -> Command fails { Problem } {
-    let seed: u32 = w.next()?
-    let columns: u64 = w.next()?
-    let rows: u64 = w.next()?
-    let octaves: u64 = w.next()?
-    let noise = raster(try optic.Noise.new(seed, columns, rows, octaves, style))?
-    .Texture { noise, stops: w.next()? }
+priv fn Words.noise(mut w: Words, style: optic.NoiseStyle) -> optic.Noise fails { Problem } {
+    raster(try optic.Noise.new(w.next()?, w.next()?, w.next()?, w.next()?, style))?
 }
 
-priv fn Words.shape(mut w: Words, name: str) -> optic.Shape fails { Problem } {
-    if name == "path" { return w.path()? }
+priv fn Words.shape(mut w: Words, name: str) -> Result<optic.Shape, optic.Error> fails { Problem } {
     let start = w.point()?
-    raster(match name {
+    match name {
+        "rect" => try optic.Shape.rect(start, w.number()?, w.number()?),
+        "roundrect" => try optic.Shape.round_rect(start, w.number()?, w.number()?, w.number()?),
         "circle" => try optic.Shape.disc(start, w.number()?),
-        "ring" => {
-            let radius = w.number()?
-            try optic.Shape.ring(start, radius, w.number()?)
-        },
-        "line" => {
-            let end = w.point()?
-            try optic.Shape.line(start, end, w.number()?)
-        },
-        "polygon" => {
+        "ring" => try optic.Shape.ring(start, w.number()?, w.number()?),
+        "line" => try optic.Shape.line(start, w.point()?, w.number()?),
+        _ => {
             let points: Vec<optic.Point> = [start]
             while w.has_more() { points.push(w.point()?) }
             try optic.Shape.polygon(points)
         },
-        "rect" => {
-            let width = w.number()?
-            try optic.Shape.rect(start, width, w.number()?)
-        },
-        _ => {
-            let width = w.number()?
-            let height = w.number()?
-            try optic.Shape.round_rect(start, width, height, w.number()?)
-        },
-    })?
+    }
 }
 
 priv fn Words.path(mut w: Words) -> optic.Shape fails { Problem } {
@@ -240,15 +165,8 @@ priv fn Words.path(mut w: Words) -> optic.Shape fails { Problem } {
         let step: str = w.next()?
         match step {
             "L" => raster(try path.line_to(w.point()?))?,
-            "Q" => {
-                let control = w.point()?
-                raster(try path.quadratic_to(control, w.point()?))?
-            },
-            "C" => {
-                let leaving = w.point()?
-                let arriving = w.point()?
-                raster(try path.cubic_to(leaving, arriving, w.point()?))?
-            },
+            "Q" => raster(try path.quadratic_to(w.point()?, w.point()?))?,
+            "C" => raster(try path.cubic_to(w.point()?, w.point()?, w.point()?))?,
             "Z" if !w.has_more() => break,
             _ => fail w.misused(),
         }

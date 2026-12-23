@@ -33,7 +33,7 @@ priv struct Key<T> {
 priv enum Motion {
     Number { keys: Vec<Key<f64>> }
     Index { keys: Vec<Key<f64>> }
-    Palette { keys: Vec<Key<optic.Color>>, space: optic.Space }
+    Palette { space: optic.Space, keys: Vec<Key<optic.Color>> }
 }
 
 pub struct Track {
@@ -47,10 +47,7 @@ pub fn Track.parse(move words: Vec<str>, frames: u64) -> (str, Track) fails { Pr
     let name: str = w.next()?
     let easing: Easing = w.next()?
     let motion: Motion = match kind {
-        "palette" => {
-            let space: optic.Space = w.next()?
-            .Palette { space, keys: keys(w.next()?, frames)? }
-        },
+        "palette" => .Palette { space: w.next()?, keys: keys(w.next()?, frames)? },
         "index" => .Index(keys(w.next()?, frames)?),
         _ => .Number(keys(w.next()?, frames)?),
     }
