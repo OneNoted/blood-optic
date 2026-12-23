@@ -33,8 +33,8 @@ pub fn Error.message(e: Error) -> str {
         .UnevenCells { sheet, cell } => "cells of $cell do not divide a sheet of $sheet evenly",
         .NoSuchCell { index, cells } => "no cell $index in a sheet of $cells",
         .TooManyColors => "an indexed PNG holds at most 256 distinct RGBA colors",
-        .Damaged => "damaged, or not an image",
-        .UnknownFormat => "a kind of image that Optic does not read",
+        .Damaged => "damaged image",
+        .UnknownFormat => "not an image that Optic can read",
         .Unencodable => "the format cannot hold these colors",
     }
 }

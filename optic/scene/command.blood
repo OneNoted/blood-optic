@@ -29,7 +29,7 @@ pub enum Command {
     Grain { seed: u32, strength: optic.Fraction }
 }
 
-priv const FORMS: [(str, str); 40] = [
+priv const FORMS: [(str, str); 39] = [
     ("timeline", "FPS FRAMES PLAYS"),
     ("track", "NAME linear|smooth|hold FRAME:NUMBER,..."),
     ("index", "NAME linear|smooth|hold FRAME:NUMBER,..."),
@@ -69,12 +69,17 @@ priv const FORMS: [(str, str); 40] = [
     ("turbulence", "SEED COLUMNS ROWS OCTAVES STOPS"),
     ("halftone", "PITCH DEGREES INK PAPER"),
     ("grain", "SEED STRENGTH"),
-    ("stops", "0:COLOR,...,1:COLOR (for linear, radial, noise and turbulence)"),
 ]
 
 pub fn syntax() -> str {
     let out = ""
-    for (name, form) in FORMS { out.push("$name $form".trim_end_view()); out.push("\n") }
+    for (name, _) in FORMS { out.push("${usage(name)}\n") }
+    out.push("""
+
+        COLOR is RRGGBB or RRGGBBAA, STOPS are 0:COLOR,...,1:COLOR.
+        With a timeline, @NAME stands for the value of that track in any argument.
+
+        """)
     out
 }
 

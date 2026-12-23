@@ -58,7 +58,15 @@ priv fn crossings(points: Vec<Point>, y: f64, mut xs: Vec<f64>) {
     xs.sort()
 }
 
-priv fn fill_polygon(mut img: Image, points: Vec<Point>, xs: (u64, u64), ys: (u64, u64), paint: Paint) {
+priv fn fill_polygon(mut img: Image, points: Vec<Point>, paint: Paint) {
+    let from = points[0]
+    let to = points[0]
+    for p in points {
+        from = from.lower(p)
+        to = to.upper(p)
+    }
+    let xs = pixels_between(from.x, to.x, img.size.width)
+    let ys = pixels_between(from.y, to.y, img.size.height)
     let coverage: Vec<f64> = Vec.filled(img.size.width, 0.0)
     let edges: Vec<f64> = []
     for y in ys.0..ys.1 {

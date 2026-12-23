@@ -67,48 +67,40 @@ priv fn Filter.taps(filter: Filter, source: u64, window: Window) -> Vec<Vec<Tap>
 
 priv fn Filter.gather(filter: Filter, source: u64, scale: f64, i: u64) -> Vec<Tap> {
     let center = (i.to_f64() + 0.5) * scale
-    if filter is .Nearest { return [Tap { index: nearest_index(center.floor(), source), weight: 1.0 }] }
-    let stretch = if filter is .Bilinear { 1.0 } else { std.f64.max(1.0, scale) }
-    let reach = filter.support() * (if filter is .Area { scale } else { stretch })
+    let last = source.to_i64() - 1
+    if filter is .Nearest { return [Tap { index: std.num.min(center.to_i64(), last).to_u64(), weight: 1.0 }] }
+    let reach = filter.reach(scale)
     let taps: Vec<Tap> = []
     let total = 0.0
-    let at = (center - reach - 0.5).floor()
-    while at <= center + reach {
-        let weight = if filter is .Area {
-            std.f64.min(at + 1.0, center + reach) - std.f64.max(at, center - reach)
-        } else {
-            filter.weight((at + 0.5 - center).abs() / stretch)
-        }
-        if (if filter is .Area { weight > 1e-12 } else { weight.abs() > 1e-12 }) {
-            taps.push(Tap { index: nearest_index(at, source), weight })
-            total += weight
-        }
-        at += 1.0
+    for at in (center - reach).floor().to_i64()..=(center + reach).ceil().to_i64() {
+        let weight = filter.weight((at.to_f64() + 0.5 - center).abs(), scale)
+        if weight.abs() < 1e-12 { continue }
+        taps.push(Tap { index: std.num.clamp(at, 0, last).to_u64(), weight })
+        total += weight
     }
     for tap in mut taps { tap.weight = tap.weight / total }
     taps
 }
 
-priv fn nearest_index(at: f64, length: u64) -> u64 { std.num.min(at.to_u64(), length - 1) }
-
-priv fn Filter.support(filter: Filter) -> f64 {
+priv fn Filter.reach(filter: Filter, scale: f64) -> f64 {
     match filter {
-        .Nearest | .Area => 0.5,
+        .Nearest => 0.0,
         .Bilinear => 1.0,
-        .Mitchell => 2.0,
-        .Lanczos3 => 3.0,
+        .Area => (scale + 1.0) / 2.0,
+        .Mitchell => 2.0 * std.f64.max(1.0, scale),
+        .Lanczos3 => 3.0 * std.f64.max(1.0, scale),
     }
 }
 
-priv fn Filter.weight(filter: Filter, d: f64) -> f64 {
-    if d >= filter.support() { return 0.0 }
+priv fn Filter.weight(filter: Filter, distance: f64, scale: f64) -> f64 {
+    if distance >= filter.reach(scale) { return 0.0 }
+    let d = distance / std.f64.max(1.0, scale)
     match filter {
-        .Nearest | .Area => 1.0,
-        .Bilinear => 1.0 - d,
-        .Mitchell => {
-            if d < 1.0 { ((21.0 * d - 36.0) * d * d + 16.0) / 18.0 }
-            else { (((-7.0 * d + 36.0) * d - 60.0) * d + 32.0) / 18.0 }
-        },
+        .Nearest => 1.0,
+        .Bilinear => 1.0 - distance,
+        .Area => std.f64.min(0.5, distance + scale / 2.0) - std.f64.max(-0.5, distance - scale / 2.0),
+        .Mitchell if d < 1.0 => ((21.0 * d - 36.0) * d * d + 16.0) / 18.0,
+        .Mitchell => (((-7.0 * d + 36.0) * d - 60.0) * d + 32.0) / 18.0,
         .Lanczos3 => sinc(d) * sinc(d / 3.0),
     }
 }

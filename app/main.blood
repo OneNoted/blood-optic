@@ -106,7 +106,7 @@ priv fn raster<T>(move result: Result<T, optic.Error>) -> T fails { Failure } {
 priv fn drawn<T>(path: str, move result: Result<T, optic.scene.Error>) -> T fails { Failure } {
     match move result {
         .Ok(value) => value,
-        .Err(error) => fail .Scene { path: path.clone(), error },
+        .Err(error) => fail .Scene { path: if path == "-" { "standard input" } else { path.clone() }, error },
     }
 }
 
@@ -164,7 +164,7 @@ priv fn describe(path: str) -> str needs { std.sys.Fs } fails { Failure } {
     }
     let visible = if img.visible() is .Some(r) { "${r.size()} at ${r.left},${r.top}" } else { "nothing" }
     """
-        format       ${header.format}
+        format       ${header.format.mime()}
         size         ${img.size()}
         channels     ${header.channels}
         transparent  $clear pixels

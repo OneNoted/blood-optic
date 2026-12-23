@@ -58,7 +58,7 @@ test "mistakes are explained in one line" {
         std.sys.write_text("bad.optic", "canvas 4 4 000000\ncircle 1 1\n")?
         std.sys.write_text("notes.png", "not an image")?
         assert optic_run("render bad.optic out.png") == "bad.optic: line 2: usage: circle X Y RADIUS"
-        assert optic_run("info notes.png") == "notes.png: a kind of image that Optic does not read"
+        assert optic_run("info notes.png") == "notes.png: not an image that Optic can read"
         assert optic_run("info missing.png").starts_with("missing.png: ")
         assert optic_run("solid 0x4 ffffff out.png").starts_with("invalid image size 0x4")
         assert optic_run("solid 4x4 ffffff out.txt").contains("a file ending in .png")
@@ -75,7 +75,7 @@ test "info describes what can be seen" {
         std.sys.Fs.write("dots.png", img.encode(.Png)?)?
         assert describe("empty.png")?.contains("visible      nothing\n")
         let text = describe("dots.png")?
-        assert text.contains("transparent  7 pixels\n") && text.contains("partial      1 pixels\n") && text.contains("visible      2x2 at 1,1\n")
+        assert text.starts_with("format       image/png\n") && text.contains("transparent  7 pixels\n") && text.contains("partial      1 pixels\n") && text.contains("visible      2x2 at 1,1\n")
     }
 }
 

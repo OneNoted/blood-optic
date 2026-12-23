@@ -17,17 +17,15 @@ test "commands may be indented and end in a carriage return" {
 }
 
 test "every command of the syntax list is understood" {
-    let lines = syntax().lines()
-    assert lines.len() == FORMS.len()
-    for (name, _) in FORMS {
-        let message = refusal("canvas 1 1 000000\n$name")
-        assert !message.contains("unknown command")
+    for (name, form) in FORMS {
+        assert syntax().contains("$name $form".trim_end())
+        assert !refusal("canvas 1 1 000000\n$name").contains("unknown command")
     }
 }
 
 test "problems name their line and what was expected" {
     assert refusal("canvas 3 2 000000\n\nrect 0 1 2") == "line 3: usage: rect X Y WIDTH HEIGHT"
-    assert refusal("canvas 1 1 000000\nend 4") == "line 2: usage: end"
+    assert refusal("canvas 1 1 000000\nbegin normal 1\nend 4") == "line 3: usage: end"
     assert refusal("canvas 1 1 000000\nfill red") == "line 2: expected a color such as ff8040 or ff804080, found 'red'"
     assert refusal("canvas 1 1 000000\nmode dodge").starts_with("line 2: expected ")
     assert refusal("canvas 1 1 000000\nblur 40 clear") == "line 2: blur sigma must be 0.1 to 32.0"

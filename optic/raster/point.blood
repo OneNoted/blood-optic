@@ -14,6 +14,10 @@ pub fn Point.times(p: Point, factor: f64) -> Point { Point { x: p.x * factor, y:
 
 pub fn Point.dot(p: Point, q: Point) -> f64 { p.x * q.x + p.y * q.y }
 
+pub fn Point.lower(p: Point, q: Point) -> Point { Point { x: std.f64.min(p.x, q.x), y: std.f64.min(p.y, q.y) } }
+
+pub fn Point.upper(p: Point, q: Point) -> Point { Point { x: std.f64.max(p.x, q.x), y: std.f64.max(p.y, q.y) } }
+
 pub fn Point.length(p: Point) -> f64 { p.dot(p).sqrt() }
 
 pub fn Point.distance_to_line(p: Point, from: Point, to: Point) -> f64 {
