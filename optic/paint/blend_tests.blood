@@ -36,14 +36,25 @@ test "every mode mixes like its formula in both spaces" {
         for mode in EVERY_MODE {
             for space in [Space.Linear, Space.Srgb] {
                 let mixed = Blend { mode, opacity: Fraction(0.73), space }.over(below, above, 1.0)
-                if differ_by(mixed, by_formula(below, above, mode, space), 0) { return false }
+                let least = by_formula(below, above, mode, space, -ROUNDING)
+                let most = by_formula(below, above, mode, space, ROUNDING)
+                if !is_between(mixed, least, most) { return false }
             }
         }
         true
     }
 }
 
-priv fn by_formula(below: Color, above: Color, mode: Mode, space: Space) -> Color {
+priv const ROUNDING: f64 = 1e-9
+
+priv fn is_between(c: Color, least: Color, most: Color) -> bool {
+    for (value, low, high) in [(c.r, least.r, most.r), (c.g, least.g, most.g), (c.b, least.b, most.b), (c.a, least.a, most.a)] {
+        if value < low || value > high { return false }
+    }
+    true
+}
+
+priv fn by_formula(below: Color, above: Color, mode: Mode, space: Space, nudge: f64) -> Color {
     let a = unit(below.a)
     let b = unit(above.a) * 0.73
     if b == 0.0 { return below }
@@ -52,7 +63,8 @@ priv fn by_formula(below: Color, above: Color, mode: Mode, space: Space) -> Colo
         (space.decode(x) * a * (1.0 - b) + space.decode(y) * b * (1.0 - a) + formula(mode, space.decode(x), space.decode(y)) * a * b) / alpha
         for (x, y) in [(below.r, above.r), (below.g, above.g), (below.b, above.b)]
     ]
-    Color { r: space.encode(mixed[0]), g: space.encode(mixed[1]), b: space.encode(mixed[2]), a: byte(alpha) }
+    let nudged = [std.f64.clamp(value + nudge, 0.0, 1.0) for value in [mixed[0], mixed[1], mixed[2], alpha]]
+    Color { r: space.encode(nudged[0]), g: space.encode(nudged[1]), b: space.encode(nudged[2]), a: byte(nudged[3]) }
 }
 
 priv fn formula(mode: Mode, a: f64, b: f64) -> f64 {
@@ -66,6 +78,17 @@ priv fn formula(mode: Mode, a: f64, b: f64) -> f64 {
         .Lighten => if a > b { a } else { b },
         .Darken => if a > b { b } else { a },
         .Exclusion => a * (1.0 - b) + b * (1.0 - a),
+    }
+}
+
+test "a value halfway between two bytes may round either way" {
+    for (below, above) in [(5u8, 51u8), (5, 153), (5, 255), (102, 250), (105, 85), (105, 255), (130, 102)] {
+        let base = Color { r: 0, g: 0, b: 0, a: below }
+        let top = Color { r: 0, g: 0, b: 0, a: above }
+        let mixed = Blend { opacity: Fraction(0.73) }.over(base, top, 1.0)
+        let least = by_formula(base, top, .Normal, .Linear, -ROUNDING)
+        let most = by_formula(base, top, .Normal, .Linear, ROUNDING)
+        assert most.a == least.a + 1 && is_between(mixed, least, most)
     }
 }
 
