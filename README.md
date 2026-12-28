@@ -14,7 +14,7 @@ Optic is a photo editor that runs in your browser without uploading anything, an
 - **Keep the editor.** [One HTML file](https://onenoted.github.io/blood-optic/darkroom/) of 330 KB holds all of it. Save it and it works without a network.
 - **Draw from a text file.** Shapes, gradients, layers, masks, blur, shadows, noise and grading, one command per line: `optic render scene.optic picture.png`. See the [scene language](docs/scenes.md).
 - **Animate.** Let any number follow keyframes and write an animated PNG: `optic animate scene.optic loop.png`. See [Animation](docs/animation.md).
-- **Work on image files.** `optic resize photo.jpg 400x400 square.webp --fit cover`, and `convert`, `rotate`, `warp`, `over`, `mask`, `extract` and `gradient`, for PNG, JPEG, WebP, GIF, BMP, QOI and PPM. See [Images](docs/images.md).
+- **Work on image files.** `optic resize photo.jpg 400x400 square.webp --fit cover`, and `convert`, `rotate`, `warp`, `over`, `mask`, `extract` and `gradient`, for PNG, JPEG, WebP, GIF, BMP, QOI, PPM, TGA and TIFF. See [Images](docs/images.md).
 
 Everything mixes colors as light and not as the numbers in the file, so blends, blurs and small thumbnails keep their brightness.
 

@@ -34,7 +34,7 @@ test "files keep every pixel, also under zero alpha" {
     verify.property(seed: 77, trials: 40) { mut t =>
         let size = Size { width: t.uint_span(1, 19), height: t.uint_span(1, 11) }
         let img = any_image(mut t, size) ?? return false
-        for format in [image.Format.Png, image.Format.Webp, image.Format.Bmp, image.Format.Qoi] {
+        for format in [image.Format.Png, image.Format.Webp, image.Format.Bmp, image.Format.Qoi, image.Format.Tga, image.Format.Tiff] {
             let bytes = img.encode(format) ?? return false
             if (Image.decode(bytes) ?? return false) != img { return false }
         }

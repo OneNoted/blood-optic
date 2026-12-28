@@ -1,6 +1,6 @@
 # Images
 
-These commands work on one or two image files, without a scene. They read PNG, JPEG, WebP, GIF, BMP, QOI and PPM, and write the format that the output name ends in. `build/optic COMMAND --help` lists all options.
+These commands work on one or two image files, without a scene. They read PNG, JPEG, WebP, GIF, BMP, QOI, PPM, TGA and TIFF, and write the format that the output name ends in. `build/optic COMMAND --help` lists all options.
 
 An image may have up to 16,384 pixels per side and 16,777,216 in all.
 

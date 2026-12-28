@@ -24,6 +24,8 @@ pub fn Image.encode(img: Image, format: image.Format) -> Vec<u8> fails { Error }
             .Bmp => image.bmp_encode(raster)?,
             .Qoi => image.qoi_encode(raster)?,
             .Ppm => image.ppm_encode(image.flatten_rgba(raster, WHITE)?)?,
+            .Tga => image.tga_encode(raster)?,
+            .Tiff => image.tiff_encode(raster)?,
         }
     } catch { _ => fail .Unencodable }
 }

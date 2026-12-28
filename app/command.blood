@@ -5,7 +5,7 @@ namespace optic.app
     name: "optic",
     version: "optic 0.10.0",
     about: "Draw, composite and convert images",
-    after_help: "Images are read as PNG, JPEG, WebP, GIF, BMP, QOI or PPM, and written in the format their extension names.\nRun 'optic syntax' for the scene language.",
+    after_help: "Images are read as PNG, JPEG, WebP, GIF, BMP, QOI, PPM, TGA or TIFF, and written in the format their extension names.\nRun 'optic syntax' for the scene language.",
 )
 pub enum Command {
     @cli.Command(help: "Draw a scene, or one frame of its timeline")
@@ -207,7 +207,9 @@ impl cli.Value for Output {
             "bmp" => .Bmp,
             "qoi" => .Qoi,
             "ppm" => .Ppm,
-            _ => fail cli.ValueError { text: path, expected: "a file ending in .png, .jpg, .webp, .gif, .bmp, .qoi or .ppm" },
+            "tga" => .Tga,
+            "tif" | "tiff" => .Tiff,
+            _ => fail cli.ValueError { text: path, expected: "a file ending in .png, .jpg, .webp, .gif, .bmp, .qoi, .ppm, .tga or .tiff" },
         }
         Output { path, format }
     }
